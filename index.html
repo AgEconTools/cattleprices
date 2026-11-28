@@ -251,11 +251,11 @@ tr.thin td, td.thinchg { background: var(--warn-bg); }
   border-radius: 50%; color: var(--muted); font-size: 22px; line-height: 1; }
 .a2hs-x:hover { color: var(--ink); background: var(--accent-soft); }
 .ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
-/* a button's icon drawn as a small outlined pill, so the steps show what to look for on screen */
-.key { display: inline-flex; align-items: center; justify-content: center; min-width: 1.9em; height: 1.55em; padding: 0 .3em;
+/* a button's icon drawn as a small outlined pill, so the steps show what to look for on screen; not ".key", the chart legend's swatch class, which drew these as a bare line (11/28/2026) */
+.hs-key { display: inline-flex; align-items: center; justify-content: center; min-width: 1.9em; height: 1.55em; padding: 0 .3em;
   box-sizing: border-box; border: 1px solid var(--rule); border-radius: 999px; background: var(--surface);
   box-shadow: 0 1px 2px rgba(0, 0, 0, .14); vertical-align: -0.4em; margin: 0 .1em; }
-.key .ic { vertical-align: 0; }
+.hs-key .ic { vertical-align: 0; }
 @media print { .a2hs { display: none; } }
 /* "New data is out" (HOME_SCREEN_STANDARD.md, 11/2026): shown when the visitor comes back to a page left open and newer
    data has been published since it loaded. Never reloads by itself: a reload would wipe anything typed on the page. */
@@ -992,9 +992,9 @@ details.method .card { margin-top: 10px; }
     <p>On a phone or tablet you can put this page on your Home Screen. It then opens from its own icon like an app, with no
       address bar. Nothing is installed from an app store.</p>
     <ul>
-      <li><b>iPhone or iPad (Safari):</b> tap <span class="key" role="img" aria-label="the three-line button"><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M4 7H20M4 12H16M4 17H11"/></svg></span> in the address bar, then Share <span class="key" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M8 7l4-4 4 4M7 10H5v11h14V10h-2"/></svg></span>. On older iPhones, Share is at the bottom of the screen. Then tap
+      <li><b>iPhone or iPad (Safari):</b> tap <span class="hs-key" role="img" aria-label="the three-line button"><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M4 7H20M4 12H16M4 17H11"/></svg></span> in the address bar, then Share <span class="hs-key" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M8 7l4-4 4 4M7 10H5v11h14V10h-2"/></svg></span>. On older iPhones, Share is at the bottom of the screen. Then tap
         Add to Home Screen (if you don't see it, tap View More first, or scroll down), then Add.</li>
-      <li><b>Android (Chrome):</b> tap <span class="key" role="img" aria-label="the three-dot button"><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></span> at the top right of Chrome, then Add to Home screen or
+      <li><b>Android (Chrome):</b> tap <span class="hs-key" role="img" aria-label="the three-dot button"><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></span> at the top right of Chrome, then Add to Home screen or
         Install app.</li>
     </ul>
     <div class="legal">
@@ -3467,7 +3467,7 @@ details.method .card { margin-top: 10px; }
   // the buttons drawn as they look on screen (the project lead: show the button, don't describe it): current Safari's
   // three-line button in the address bar, Share, and Chrome's three dots. A drawn button that stands in for words has a
   // spoken name (role=img); Share's icon only repeats the word beside it, so screen readers skip it.
-  const SHARE = '<span class="key" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M8 7l4-4 4 4M7 10H5v11h14V10h-2"/></svg></span>', DOTS = '<span class="key" role="img" aria-label="the three-dot button"><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></span>', LINES = '<span class="key" role="img" aria-label="the three-line button"><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M4 7H20M4 12H16M4 17H11"/></svg></span>';
+  const SHARE = '<span class="hs-key" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M8 7l4-4 4 4M7 10H5v11h14V10h-2"/></svg></span>', DOTS = '<span class="hs-key" role="img" aria-label="the three-dot button"><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></span>', LINES = '<span class="hs-key" role="img" aria-label="the three-line button"><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M4 7H20M4 12H16M4 17H11"/></svg></span>';
   if (inApp) {
     lead.textContent = `To add this app to your phone, open this page in ${ios ? "Safari" : "Chrome"} first.`;
     how.hidden = true;
