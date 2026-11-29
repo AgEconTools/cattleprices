@@ -1334,8 +1334,10 @@ details.method .card { margin-top: 10px; }
       const up = room(true) >= LEAD + BOX + 4 || room(true) >= room(false);
       const ly = up ? cy - 8 - LEAD : cy + 8 + LEAD, tx = left ? cx + 4 : cx - 4, anchor = left ? "end" : "start";
       svg.append(svgEl("path", { class: "s" + s0.cls, "stroke-width": 1.2, d: `M${cx},${up ? cy - 7 : cy + 7} V${ly}` }));
-      const a = svgEl("text", { x: tx, y: up ? ly - 20 : ly + 13, "text-anchor": anchor, class: "sm" }); a.textContent = t1s;
-      const b = svgEl("text", { x: tx, y: up ? ly - 4 : ly + 29, "text-anchor": anchor, class: "endlab callout f" + s0.cls }); b.textContent = t2s;
+      // a white outline behind the label's text, so a line passing behind it can't cross the numbers (Josh, 11/28/2026)
+      const HALO = { "paint-order": "stroke", stroke: "#ffffff", "stroke-width": 5, "stroke-linejoin": "round" };
+      const a = svgEl("text", { x: tx, y: up ? ly - 20 : ly + 13, "text-anchor": anchor, class: "sm", ...HALO }); a.textContent = t1s;
+      const b = svgEl("text", { x: tx, y: up ? ly - 4 : ly + 29, "text-anchor": anchor, class: "endlab callout f" + s0.cls, ...HALO }); b.textContent = t2s;
       svg.append(a, b);
     }
     // hover / tap layer
@@ -2963,10 +2965,11 @@ details.method .card { margin-top: 10px; }
     const what = culls ? (k.v === "bulls" ? "Slaughter bull" : `${k.t} cull cow`) : `${S.cgrp} lb feeder ${one(S.ctype)}`;
     const names = [...$(weekly ? "#cmp-wlegend" : "#cmp-mlegend").querySelectorAll("li")].filter(li => !li.querySelector(".fewkey")).map(li => li.textContent.trim());
     const ids = [...new Set([S.c1, S.c2, S.c3].filter(Boolean))], solo = names.length < 2;
-    let sub = textOf("#cmp-sub").replace(/ The auction picked.*$/, "");
-    if (!culls) sub = cap(sub.replace(/^[^,]*, /, ""));                  // the title names the weight and class
-    return { title: solo ? `${what} prices, ${names[0] || stName()}: the past ${weekly ? "year" : "5 years"}` : `${what} prices: ${andList(names)}`,
-      sub: `${sub} ${weekly ? "Weekly average, the past 52 weeks." : "Monthly average, the past 5 years."}`,
+    // short titles and subtitles (Josh, 11/28/2026): the title names what and where; the subtitle the grade, how often, the
+    // unit and the period; method and caveats stay in the notes or on the page
+    const grade = culls ? cap((k.sub.match(/\(([^)]+)\)/) || [, k.sub])[1]) : "#1 and #2";
+    return { title: solo ? `${what} prices, ${names[0] || stName()}` : `${what} prices: ${andList(names)}`,
+      sub: `${grade}, ${weekly ? "weekly average, $/cwt, the past 52 weeks" : "monthly average, $/cwt, the past 5 years"}`,
       ...(solo ? {} : { note: "States don't grade or sell calves the same way, so part of a gap between two states can come from those differences, not price alone." }),
       // the state on the page follows its note; another picked state's file carries no note, so its footnote shows as written
       notes: ids.map(id => id === B.meta.id ? stateShotNote() : SHOT_NOTES[id] && SHOT_NOTES[id][1]).filter(Boolean),
@@ -2975,27 +2978,44 @@ details.method .card { margin-top: 10px; }
         : "Source: USDA-AMS auction reports, co-published with each state's department of agriculture." };
   };
   const SHARE_SPECS = {
-    "trend-chart": () => ({ title: `${S.tgrp} lb ${vaOn() ? "Value Added " : ""}feeder ${one(S.tcls)} prices, ${place()}: ${D.years[S.market].year} vs. recent years`,
-      sub: cap(textOf("#trend-sub").replace(/^[^,]*, /, "")) }),      // the title names the weight and class
+    "trend-chart": () => { const Y = D.years[S.market];
+      return { title: `${S.tgrp} lb ${vaOn() ? "Value Added " : ""}feeder ${one(S.tcls)} prices, ${place()}`,
+        sub: `#1 and #2, ${Y.by === "week" ? "weekly" : "monthly"} average, $/cwt, ${Y.year} vs. recent years` }; },
     "cull-chart": () => { const k = CULL.find(c => c.v === S.ckind) || CULL[1], Y = (B.cull_years || {})[S.market] || {};
-      return { title: `${k.v === "bulls" ? "Slaughter bull" : `${k.t} cull cow`} prices, ${place()}: ${Y.year} vs. recent years`,
-        sub: textOf("#cull-sub").replace(/ The same for regular and Value Added lots\.$/, "") }; },
-    "curve-chart": () => ({ title: cap(`${vaOn() ? "Value Added " : ""}feeder ${one(S.tcls)} prices by weight, ${stPlace()}: last 2 weeks vs. a year ago`),
-      sub: textOf("#curve-sub").replace(/ Tap a point for head counts\.$/, ""), xaxis: "Weight (lb), by 50-lb class" }),
+      return { title: `${k.v === "bulls" ? "Slaughter bull" : `${k.t} cull cow`} prices, ${place()}`,
+        sub: `${cap((k.sub.match(/\(([^)]+)\)/) || [, k.sub])[1])}, ${Y.by === "week" ? "weekly" : "monthly"} average, $/cwt, ${Y.year} vs. recent years` }; },
+    "curve-chart": () => { const w = (textOf("#curve-sub").match(/, ([^,]+ vs\. a year earlier)/) || [, "the last 2 weeks vs. a year earlier"])[1];
+      return { title: cap(`${vaOn() ? "Value Added " : ""}feeder ${one(S.tcls)} prices by weight, ${stPlace()}`),
+        sub: `#1 and #2, $/cwt, ${w}`, xaxis: "Weight (lb), by 50-lb class" }; },
     "cmp-week": () => cmpShot(true),
     "cmp-month": () => cmpShot(false),
     // Virginia's counts are its graded sales, so its title says so, as its other pictures do (cross-dashboard review, 11/26/2026)
     "vol-chart": () => { const v = D.volume, yr = +v.through.slice(0, 4);
-      return { title: `Cattle sold each month at the same ${stName()} ${B.meta.graded ? "graded sales" : "auctions"}, ${yr} vs. ${v.avg ? `${yr - 1} and the ${v.years} average` : yr - 1}`,
-        sub: ($("#vol-chart").parentElement.querySelector("p.note") || { textContent: "" }).textContent.trim() }; },
-    "keep-vog-chart": () => ({ title: `${textOf("#keep-vog-title")}, ${stPlace()}`, sub: textOf("#keep-vog-sub"), note: SHOT_EST, xaxis: "Days kept" }),
-    "buy-chart": () => ({ title: `${textOf("#buy-chart-title")}, ${S.pw}-lb ${S.pcls.toLowerCase()}, ${stPlace()}`, sub: textOf("#buy-chart-sub"), note: SHOT_EST, xaxis: "Days kept" }),
+      // the page's note on which auctions count moves to the footnote, its first sentence shortened
+      const why = ($("#vol-chart").parentElement.querySelector("p.note") || { textContent: "" }).textContent.trim()
+        .replace(/^Only auctions USDA reported in the same weeks of (every year shown|both years) count, so the bars compare years and can run below a month's full total\./,
+          "Counts only auctions USDA reported in the same weeks of $1.");
+      return { title: `Cattle sold each month, ${stPlace()}`,
+        sub: `Same ${B.meta.graded ? "sales" : "auctions"} each year, ${yr} vs. ${v.avg ? `${yr - 1} and the ${v.years} average` : yr - 1}`, note: why }; },
+    // the estimate's inputs and its seasonal basis stay in the subtitle (Josh, 11/28/2026); how to read it goes to the footnote
+    "keep-vog-chart": () => { const full = textOf("#keep-vog-sub"), m = full.match(/^At (.+?), today's prices plus the usual seasonal move\./);
+      const inputs = m ? (m[1].split(", ").length === 2 ? m[1].replace(", ", " and ") : m[1]) : "";
+      const read = (full.match(/(Keeping comes out ahead [^.]+\.)/) || [, ""])[1];
+      return { title: `${textOf("#keep-vog-title").replace(" by days kept", "")}, ${stPlace()}`,
+        sub: m ? `By days kept, at ${inputs}; today's prices plus the usual seasonal move` : full,
+        note: m ? `${read} The thin dotted line is today's prices alone. Not a forecast.`.trim() : SHOT_EST, xaxis: "Days kept" }; },
+    "buy-chart": () => { const full = textOf("#buy-chart-sub");
+      const m = full.match(/^At ([\d.]+) lb\/day( \([^)]*\))?, bought ([^,]+), sold after each number of days, ([^.]+)\./);
+      const band = full.match(/The shaded band is the seasonal pattern alone, ([^:]+): the range across those years( for the sale month)?\./);
+      return { title: `${textOf("#buy-chart-title").replace(/ by how long you keep them$/, "")}, ${S.pw}-lb ${S.pcls.toLowerCase()}, ${stPlace()}`,
+        sub: m ? `By days kept, bought ${m[3]}, ${m[1]} lb a day${m[2] || ""}, ${m[4]}; today's prices plus the usual seasonal move` : full,
+        note: band ? `Shaded band: the range from the seasonal pattern alone, ${band[1]}${band[2] || ""}. The market can move more. Not a forecast.` : SHOT_EST,
+        xaxis: "Days kept" }; },
     "season-chart": () => { const yrs = D.season.used_years, cows = S.scls === "Cows";
       return { title: `Seasonal price pattern, ${cows ? "Boner cull cows" : `${S.sgrp} lb ${vaOn() ? "Value Added " : ""}feeder ${S.scls.toLowerCase()}`}, ${stPlace()}`,
-        sub: `How far each month's price usually runs above or below the average of the 12 months around it, ${yrs[0]}-${yrs[yrs.length - 1]}.`,
+        sub: `Each month vs. its 12-month average, ${yrs[0]}-${yrs[yrs.length - 1]}`,
         note: "Thin lines on each bar show the lowest and highest year." }; },
-    "bull-chart": () => ({ title: `How much more steers bring than bulls, by weight, ${stPlace()}`,
-      sub: "Last 12 months, $/cwt (and %): steers vs. bulls of the same weight and grade at the same sale." }),
+    "bull-chart": () => ({ title: `Steer premium over bulls by weight, ${stPlace()}`, sub: "Same grade and sale, last 12 months, $/cwt (and %)" }),
   };
   // the light theme's colors (the plain :root rules, outside the dark-mode ones), set on the chart drawn for the picture
   const lightTokens = () => {
@@ -3155,7 +3175,7 @@ details.method .card { margin-top: 10px; }
     const coarse = matchMedia("(pointer: coarse)").matches;
     const acts = (coarse ? [share, dl, copy] : [copy, dl, share]).filter(Boolean);
     // the alt text carries the picture's footnotes too (Virginia's graded sales, few barns, seasonal states), as the picture does
-    const alt = [`${spec.title}. ${spec.sub}`, spec.note, ...(spec.notes || [])].filter(Boolean).join(" ");
+    const alt = [`${spec.title}. ${spec.sub}${/[.!?]$/.test(spec.sub) ? "" : "."}`, spec.note, ...(spec.notes || [])].filter(Boolean).join(" ");
     panel.replaceChildren(el("img", { class: "cs-img", src: url, alt }),
       el("div", { class: "cs-acts" }, [...acts, act("Close", () => { close(); btn.focus(); })]),
       el("p", { class: "note cs-hint", text: coarse ? "Or press and hold the picture to save or copy it." : "Or right-click the picture to copy or save it." }), msg);
