@@ -1609,9 +1609,11 @@ details.method .card { margin-top: 10px; }
     // each count stays with its label; the spaces around the dots are where a narrow screen breaks the line
     // when a barn that sold last week hasn't reported, the other two counts cover only the barns in
     // a long label ("the week before (4 of these 8 auctions sold)") may wrap; the number stays with its first words
-    const item = (n, label, big) => { const [w1, ...rest] = label.split(" (");
+    // it breaks at ", same auctions" too: kept on the number's line, "3,242 a year ago, same auctions" ran 342 px
+    // wide on a 320 px phone (Thanksgiving week, 12/1/2026)
+    const item = (n, label, big) => { const i = label.search(/ \(|, /), w1 = i < 0 ? label : label.slice(0, i);
       return el("span", {}, [el("span", { style: "white-space:nowrap" }, [el("b", { class: big ? "big" : "", text: fmtN(n) }), " " + w1]),
-        ...(rest.length ? [" (" + rest.join(" (")] : [])]); };
+        ...(i < 0 ? [] : [label.slice(i)])]); };
     // statewide, how many of this week's auctions also sold in the other week (audit 11/3/2026: AR showed
     // 6,073 head vs. 2,710 "same auctions" when 4 of the 8 hadn't sold the week before)
     const sold = t => isState() && r.sold && r.sold[t] != null && r.sold[t] < r.reports ? ` (${r.sold[t]} of these ${r.reports} auctions sold)` : null;
@@ -1863,10 +1865,15 @@ details.method .card { margin-top: 10px; }
     // years compare like for like, and the readout gives the share (Josh, 11/26/2026: Mississippi's January, 37%)
     const off = volOff(v), offM = v.months.m.filter((_, i) => off[i]).map(mo => MON_FULL[mo - 1]);
     const offSay = !offM.length ? "" : ` ${andList(offM)} ${offM.length > 1 ? "are" : "is"} left off: none of the auctions that sold then were reported in the same weeks of every year shown.`;
-    // a week counts in the month its Friday falls in (the price charts' rule); the latest month says how far it runs
-    const lastWk = v.x[v.x.length - 1], part = volPartial(v);
-    const monthSay = ` A week counts in the month its Friday falls in.` +
-      (part ? ` ${MON_FULL[+lastWk.slice(5, 7) - 1]} runs through the week of ${day(isoAdd(lastWk, -4))}${volOpen(v) ? ", still under way" : ""}.` : "");
+    // a week counts in the month its Friday falls in (the price charts' rule); the latest month says how far it runs.
+    // A month's first week can start in the month before, so it names the Friday that puts it there: "December runs
+    // through the week of Nov. 30" read backwards (Kenny Burdine, 12/1/2026; Josh's wording)
+    const lastWk = v.x[v.x.length - 1], part = volPartial(v), wkMon = isoAdd(lastWk, -4), volMon = MON_FULL[+lastWk.slice(5, 7) - 1];
+    const monthSay = ` A week counts in the month its Friday falls in.` + (!part ? "" :
+      (wkMon.slice(5, 7) !== lastWk.slice(5, 7)
+        ? ` ${volMon} so far is the week starting Monday, ${day(wkMon)}, which counts in ${volMon} because its Friday is ${day(lastWk)}.`
+        : ` ${volMon} so far runs through the week starting Monday, ${day(wkMon)}.`) +
+      (volOpen(v) ? " Still under way." : ""));
     // weeks that add nothing are named (review, 11/25/2026); a seasonal state's quiet summer is many weeks, so past
     // four the note gives the count
     const offMo = new Set(v.months.m.filter((_, i) => off[i]));       // a left-off month's weeks are said once, above
