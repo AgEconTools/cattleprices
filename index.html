@@ -434,6 +434,10 @@ tr.pick td:first-child { box-shadow: inset 3px 0 0 var(--accent); padding-left: 
 /* Colorado and North Dakota's seasonal markets (11/10/2026): the parts that need a feeder seasonal pattern give way to
    a message; several carry an inline grid, which beats the hidden attribute */
 .keep-part[hidden], .buy-part[hidden], .season-part[hidden], .off-msg[hidden] { display: none !important; }
+/* a culls-only state (Illinois; Josh, 12/3/2026): no feeder tabs, no Regular lots / Value Added switch, and the
+   phone's second tab row goes with them */
+.tab[hidden], #trend-ctl[hidden], #trend-card[hidden], #curve-card[hidden], #trend-sub[hidden] { display: none !important; }
+.culls-only .tab-break, .culls-only .lots-pick { display: none !important; }
 .off-msg p { margin: 0; max-width: 70ch; }
 /* Compare states' pickers (11/10/2026): the page's field look, with the masthead select's arrow */
 .field select { appearance: none; -webkit-appearance: none; padding: 8px 34px 8px 10px; border: 1px solid var(--rule);
@@ -682,11 +686,11 @@ details.method .card { margin-top: 10px; }
       <h2>How do prices this year compare?</h2>
       <p class="sub" id="trend-sub"></p>
     </div>
-    <div class="controls">
+    <div class="controls" id="trend-ctl">
       <div class="seg" id="trend-class"></div>
       <div class="chips" id="trend-weight" aria-label="Weight group"></div>
     </div>
-    <div class="card" style="display:grid;gap:10px">
+    <div class="card" id="trend-card" style="display:grid;gap:10px">
       <p style="margin:0;font-weight:600" id="trend-summary"></p>
       <ul class="legend" id="trend-legend"></ul>
       <div class="chart" id="trend-chart"></div>
@@ -1141,6 +1145,11 @@ details.method .card { margin-top: 10px; }
   const vaHeld = () => !!(B && B.va && B.va.held);     // the export held the Value Added view back today
   const vaReady = () => S.lots === "va" && !vaHeld() && !!(vaCov() && vaCov().ok) && vaFresh(B.meta.id) && !!VAC[B.meta.id].report[S.market];
   const vaOn = () => D !== B;                 // the tabs are reading Value Added prices
+  // a culls-only state (Illinois; Josh, 12/3/2026): USDA's reports carry no feeder cattle, so the page shows its cull
+  // cows and bulls and leaves off the feeder tabs and the Regular lots / Value Added switch; a link to one opens This week
+  const cullsOnly = () => !!(B && B.meta.culls_only);
+  const FEEDER_TABS = new Set(["keep", "buy", "bull"]);
+  const tabOff = t => cullsOnly() && FEEDER_TABS.has(t);
   function viewData() {
     if (!vaReady() || PLAIN_TABS.has(S.tab)) return B;
     const V = VAC[B.meta.id], cc = B.season.series["Cull cows"];
@@ -1762,15 +1771,18 @@ details.method .card { margin-top: 10px; }
     if (B.meta.no_cows && S.wcls === "Cows") S.wcls = "Steers";       // no cull cow sales in this state's reports
     // a barn whose sale had no feeder cattle (Missouri's cow sales) opens on Cows & bulls, not an empty feeder
     // table; the viewer's class comes back at the next barn (Fable, version 38)
-    const noFeeders = !isState() && r.groups && !r.groups.includes("Feeder Cattle");
-    if (noFeeders && !B.meta.no_cows && AUTO_COWS !== S.market) {
+    const noFeeders = cullsOnly() || (!isState() && r.groups && !r.groups.includes("Feeder Cattle"));
+    if (cullsOnly()) {                 // a culls-only state: Cows & bulls only; the viewer's class comes back in the next state
+      if (S.wcls !== "Cows") { WCLS_BEFORE = S.wcls; S.wcls = "Cows"; }
+      AUTO_COWS = null;
+    } else if (noFeeders && !B.meta.no_cows && AUTO_COWS !== S.market) {
       if (S.wcls !== "Cows") { WCLS_BEFORE = S.wcls; S.wcls = "Cows"; }
       AUTO_COWS = S.market;
     } else if (!noFeeders) {
       if (WCLS_BEFORE && S.wcls === "Cows") S.wcls = WCLS_BEFORE;
       WCLS_BEFORE = null; AUTO_COWS = null;
     }
-    seg($("#week-class"), [...CLS, ...(B.meta.no_cows ? [] : [{ v: "Cows", t: "Cows & bulls" }])], () => S.wcls, v => { S.wcls = v; WCLS_BEFORE = null; });   // the viewer's own pick stays
+    seg($("#week-class"), [...(cullsOnly() ? [] : CLS), ...(B.meta.no_cows ? [] : [{ v: "Cows", t: "Cows & bulls" }])], () => S.wcls, v => { S.wcls = v; WCLS_BEFORE = null; });   // the viewer's own pick stays
     const cows = S.wcls === "Cows";
     $("#week-feeders").parentElement.hidden = cows;
     $("#week-slaughter").parentElement.hidden = !cows;
@@ -1817,7 +1829,7 @@ details.method .card { margin-top: 10px; }
     const add = (k, v, sub, wide) => items.push(el("div", wide ? { class: "wide" } : {}, [el("dt", { text: k }), el("dd", {}, [typeof v === "string" ? document.createTextNode(v) : v, sub ? el("small", { text: sub }) : null])]));
     const here = isState() ? weekWord(r) : "this sale";
     add("Cattle sold", `${fmtN(r.receipts.week)} head`, isState() ? (soFar(r) ? "" : reported(r).slice(2, -1))   // "so far" count only in the top strip
-      : `Sold on ${day(r.sale, true)}` + (r.groups && !r.groups.includes("Feeder Cattle") ? "; feeder cattle not in the report" : ""));
+      : `Sold on ${day(r.sale, true)}` + (!cullsOnly() && r.groups && !r.groups.includes("Feeder Cattle") ? "; feeder cattle not in the report" : ""));
     if (YTD) add(`Sold so far in ${YTD.yr}`, `${fmtN(YTD.n)} head`,
       YTD.pct != null ? `${Math.abs(YTD.pct).toFixed(1)}% ${YTD.pct >= 0 ? "more" : "fewer"} than last year, same sale weeks` : "");
     if (cv.week && cv.week.receipts) add("Priced in USDA's report", `${pc(cv.week.priced, cv.week.receipts)}% ${here} (${fmtN(cv.week.priced)} head)`,
@@ -1843,7 +1855,7 @@ details.method .card { margin-top: 10px; }
     const vol = volumeBlock();
     $("#week-facts").replaceChildren(el("h3", { text: isState() ? (underWay(r) ? `About this week's ${stName()} sales` : `About ${stName()} sales, week of ${day(r.week[0])}`) : `About this sale at ${market().name}` }),
       el("dl", {}, items),
-      el("p", { class: "gmix" }, [document.createTextNode("Reporters grade differently from barn to barn, so prices here combine #1 and #2 calves. " + (vaOn() ? "These are Value Added lots only. " : "")), why]),
+      el("p", { class: "gmix" }, [document.createTextNode(cullsOnly() ? "" : "Reporters grade differently from barn to barn, so prices here combine #1 and #2 calves. " + (vaOn() ? "These are Value Added lots only. " : "")), why]),
       ...[specialsNote()].filter(Boolean), ...(vol ? [vol.node] : []));   // null (no special sales, or no volume data) would print as "null" (bug 11/2/2026)
     if (vol) vol.draw();                      // after it is in the page, so the chart takes the card's width
   }
@@ -2089,6 +2101,15 @@ details.method .card { margin-top: 10px; }
 
   function renderTrend() {
     const Y = D.years[S.market], mk = market();
+    // a culls-only state: the cull cow and bull chart alone (no feeder chart, weight groups or price by weight)
+    for (const id of ["#trend-ctl", "#trend-card", "#curve-card", "#trend-sub"]) $(id).hidden = cullsOnly();
+    if (cullsOnly()) {
+      const avgC = renderCull(), weekly = ((B.cull_years || {})[S.market] || {}).by === "week";
+      $("#trend-note").textContent = (weekly ? "" : "Single auctions are shown by month because weekly samples at one barn are often small.") +
+        (avgC ? ` The ${D.meta.base_years} average is drawn only for ${weekly ? "weeks" : "months"} all three years had sales.` : "") +
+        " Cull cows are Average dressing; slaughter bulls are Yield Grade 1 and 1-2, Average dressing.";
+      return;
+    }
     seg($("#trend-class"), CLS, () => S.tcls, v => S.tcls = v);
     const groups = Object.keys(Y[S.tcls] || {});
     if (!groups.includes(S.tgrp)) S.tgrp = groups.includes("500-600") ? "500-600" : groups[0];
@@ -2228,6 +2249,7 @@ details.method .card { margin-top: 10px; }
       if (d === "missing") return `${nameOf(id)}: not available to compare yet.`;
       const w = !!d.weekly[key], m = !!d.monthly[key], few = d.few.weekly.includes(key) || d.few.monthly.includes(key);
       if (w && m) return null;
+      if (!culls && d.culls_only) return `USDA's ${nameOf(id)} auction reports don't include feeder cattle.`;
       if (m) return `${nameOf(id)}: too few ${what} sales week to week for the weekly chart; the monthly line is shown.`;
       // a state whose reports carry no cull cows at all (Nebraska, South Dakota, North Dakota, Virginia's graded sales)
       if (culls && k.v !== "bulls" && !["breaker", "boner", "lean"].some(g => d.monthly[g] || d.few.monthly.includes(g)))
@@ -2255,7 +2277,10 @@ details.method .card { margin-top: 10px; }
     const card = $("#cmp-gapcard"), a = CMP[ids[0]];
     const others = ids.slice(1).filter(id => CMP[id] && CMP[id] !== "missing" && a && a !== "missing" && a.monthly[key] && CMP[id].monthly[key]);
     const G = (a && a !== "missing" && a.gap) || { years: [], by: {} };
-    card.hidden = ids.length < 2 || !G.years.length;      // a Compare file kept from before the gaps: no table
+    // a culls-only state (Illinois) has no feeder gap: first, it has no table; picked second or third, no column
+    const noFeed = id => !culls && CMP[id] && CMP[id] !== "missing" && CMP[id].culls_only;
+    card.hidden = ids.length < 2 || !G.years.length       // a Compare file kept from before the gaps: no table
+      || noFeed(ids[0]) || ids.slice(1).every(noFeed);
     if (card.hidden) return;
     const row = id => ((G.by[id] || {})[key]) || [];
     const shown = others.filter(id => row(id).some(v => v != null));
@@ -2903,9 +2928,9 @@ details.method .card { margin-top: 10px; }
       (hasCows ? " The cull cow pattern is below." : "");
     for (const x of document.querySelectorAll(".season-part")) x.hidden = !!sea && !hasCows;
     if (sea && !hasCows) { $("#season-sub").textContent = ""; return; }
-    if (sea) S.scls = "Cows";
+    if (sea || cullsOnly()) S.scls = "Cows";          // a culls-only state (Illinois) has the cull cow pattern alone
     if (!hasCows && S.scls === "Cows") S.scls = "Steers";
-    seg($("#season-class"), [...(sea ? [] : CLS), ...(hasCows ? [{ v: "Cows", t: "Cull cows" }] : [])], () => S.scls, v => S.scls = v);
+    seg($("#season-class"), [...(sea || cullsOnly() ? [] : CLS), ...(hasCows ? [{ v: "Cows", t: "Cull cows" }] : [])], () => S.scls, v => S.scls = v);
     const cows = S.scls === "Cows";
     const groups = cows ? [] : Object.keys(Sx.series).filter(k => k.startsWith(S.scls + " ")).map(k => k.split(" ")[1]);
     if (!cows && !groups.includes(S.sgrp))       // nearest group with a pattern (AL heavy heifers have none)
@@ -3211,7 +3236,7 @@ details.method .card { margin-top: 10px; }
   function writeAddr() {
     let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
     if (D) q.set("state", D.meta.id); else q.delete("state");
-    if (S.lots === "va") q.set("lots", "va"); else q.delete("lots");
+    if (S.lots === "va" && !cullsOnly()) q.set("lots", "va"); else q.delete("lots");
     const qs = q.toString(), url = `${location.pathname}${qs ? "?" + qs : ""}#${ADDR[S.tab] || S.tab}`;
     try { if (location.pathname + location.search + location.hash !== url) history.replaceState(null, "", url); } catch (e) { /* sandboxed */ }
   }
@@ -3261,8 +3286,12 @@ details.method .card { margin-top: 10px; }
   }
   function render() {
     D = B;
+    // not stored: back in a state with feeder cattle, the tab picked before stays; the address follows (setState wrote it
+    // before this, so picking Illinois on Sell or keep left #keep in the address)
+    if (tabOff(S.tab)) { S.tab = "week"; writeAddr(); }
+    document.documentElement.classList.toggle("culls-only", cullsOnly());
     if (S.lots === "va" && vaCov() && vaCov().ok) loadVA();
-    const card = S.lots === "va" && !vaReady();
+    const card = S.lots === "va" && !cullsOnly() && !vaReady();
     renderHead();
     renderLots();
     $(".tabs").hidden = card;
@@ -3277,6 +3306,7 @@ details.method .card { margin-top: 10px; }
     lotTexts();
     for (const b of document.querySelectorAll(".tab")) {
       const on = b.dataset.tab === S.tab;
+      b.hidden = tabOff(b.dataset.tab);
       b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
       $("#p-" + b.dataset.tab).hidden = !on;
       // the open tab sits mid-strip on a phone, clear of the "more tabs" fade at the right edge
@@ -3314,6 +3344,7 @@ details.method .card { margin-top: 10px; }
   // (iPhone review, 11/23/2026; drought's page version 45)
   function setTab(t, scroll) {
     if (!VIEWS[t]) return;
+    if (tabOff(t)) t = "week";
     S.tab = t; store.set("tab", t);
     writeAddr();
     render();
@@ -3447,6 +3478,7 @@ details.method .card { margin-top: 10px; }
     $("#market").value = S.market;
     S.week = defaultWeek();
     S.c1 = st;                         // Compare states starts from the state just picked
+    if (D.meta.culls_only) S.ctype = "Culls";     // ...on cull cows when that state has no feeder cattle (Illinois)
     $("#foot-src").textContent = `Prices come from USDA Agricultural Marketing Service auction reports co-published with the ${D.meta.agency}.`;
     $("#foot-specials").textContent = D.meta.graded ? `Graded, special and board sales are not included, except in ${D.meta.state}, where the weekly sales USDA reports are state graded sales.`
       : "Graded, special and board sales are not included.";
