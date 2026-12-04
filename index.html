@@ -1149,7 +1149,9 @@ details.method .card { margin-top: 10px; }
   // cows and bulls and leaves off the feeder tabs and the Regular lots / Value Added switch; a link to one opens This week
   const cullsOnly = () => !!(B && B.meta.culls_only);
   const FEEDER_TABS = new Set(["keep", "buy", "bull"]);
-  const tabOff = t => cullsOnly() && FEEDER_TABS.has(t);
+  // a culls-only state whose cull history starts at the dairy split (Washington, 12/3/2026) has no seasonal pattern yet,
+  // so its Seasonal trend tab is off too
+  const tabOff = t => cullsOnly() && (FEEDER_TABS.has(t) || (t === "season" && !B.season.series["Cull cows"]));
   function viewData() {
     if (!vaReady() || PLAIN_TABS.has(S.tab)) return B;
     const V = VAC[B.meta.id], cc = B.season.series["Cull cows"];
@@ -1625,7 +1627,9 @@ details.method .card { margin-top: 10px; }
         ...(i < 0 ? [] : [label.slice(i)])]); };
     // statewide, how many of this week's auctions also sold in the other week (audit 11/3/2026: AR showed
     // 6,073 head vs. 2,710 "same auctions" when 4 of the 8 hadn't sold the week before)
-    const sold = t => isState() && r.sold && r.sold[t] != null && r.sold[t] < r.reports ? ` (${r.sold[t]} of these ${r.reports} auctions sold)` : null;
+    // one auction (Washington): "(no sale that week)", never "(0 of these 1 auctions sold)" (12/3/2026)
+    const sold = t => isState() && r.sold && r.sold[t] != null && r.sold[t] < r.reports
+      ? (r.reports === 1 ? " (no sale that week)" : ` (${r.sold[t]} of these ${r.reports} auctions sold)`) : null;
     const same = isState() && r.held_out && r.held_out.length ? ", same auctions" : "";
     // said once at the end when both comparisons cover all of this week's auctions (plain-language pass,
     // 11/6/2026); when either covers fewer, each keeps its own "(4 of these 8 auctions sold)"
@@ -2107,7 +2111,10 @@ details.method .card { margin-top: 10px; }
       const avgC = renderCull(), weekly = ((B.cull_years || {})[S.market] || {}).by === "week";
       $("#trend-note").textContent = (weekly ? "" : "Single auctions are shown by month because weekly samples at one barn are often small.") +
         (avgC ? ` The ${D.meta.base_years} average is drawn only for ${weekly ? "weeks" : "months"} all three years had sales.` : "") +
-        " Cull cows are Average dressing; slaughter bulls are Yield Grade 1 and 1-2, Average dressing.";
+        " Cull cows are Average dressing; slaughter bulls are Yield Grade 1 and 1-2, Average dressing." +
+        // USDA has reported dairy cull cows apart from beef cows since March 2024; before that most of this state's cull
+        // cows were dairy, so its cow lines start then (the export's cull_start; Washington, 12/3/2026)
+        (D.meta.cull_start ? ` USDA has reported dairy cull cows apart from beef cows only since March 2024, so the cull cow lines start then and have no ${D.meta.base_years} average.` : "");
       return;
     }
     seg($("#trend-class"), CLS, () => S.tcls, v => S.tcls = v);
@@ -2165,15 +2172,20 @@ details.method .card { margin-top: 10px; }
     { v: "boner", t: "Boner", sub: "Boner cull cows (80-85% lean)", aria: "Boner cull cow" },
     { v: "lean", t: "Lean", sub: "Lean cull cows (85-90% lean)", aria: "Lean cull cow" },
     { v: "bulls", t: "Bulls", sub: "Slaughter bulls (Yield Grade 1 and 1-2)", aria: "Slaughter bull" }];
+  // dairy cull cows (12/3/2026): their own lines, only where the state sells enough of them (the export's meta.dairy;
+  // Washington). Never in Compare, which uses CULL alone
+  const CULL_DAIRY = [{ v: "dairy_boner", t: "Dairy Boner", sub: "Boner dairy cull cows (80-85% lean)", aria: "Boner dairy cull cow" },
+    { v: "dairy_lean", t: "Dairy Lean", sub: "Lean dairy cull cows (85-90% lean)", aria: "Lean dairy cull cow" }];
+  const cullKinds = () => [...CULL.slice(0, 3), ...CULL_DAIRY.filter(c => (B.meta.dairy || []).includes(c.v.slice(6))), CULL[3]];
   function renderCull() {
     $("#cull-card").hidden = !!B.meta.no_cows;          // the state's sales report no cull cows (Virginia)
     if (B.meta.no_cows) return false;
-    const Y = (B.cull_years || {})[S.market] || {}, k = CULL.find(c => c.v === S.ckind) || CULL[1], mk = market();
-    seg($("#cull-kind"), CULL, () => k.v, v => S.ckind = v);
+    const K = cullKinds(), Y = (B.cull_years || {})[S.market] || {}, k = K.find(c => c.v === S.ckind) || CULL[1], mk = market();
+    seg($("#cull-kind"), K, () => k.v, v => S.ckind = v);
     $("#cull-sub").textContent = `${k.sub}, ${isState() ? `all reporting ${stName()} auctions` : mk.name}. ${Y.by === "week" ? "Weekly" : "Monthly"} average, $/cwt.` +
       (vaOn() ? " The same for regular and Value Added lots." : "");
     const g = Y[k.v];
-    if (!g) { noChart("cull", CULL.some(c => Y[c.v]) ? `No ${k.t === "Bulls" ? "slaughter bulls" : `${k.t.toLowerCase()} cull cows`} priced here this year.`
+    if (!g) { noChart("cull", K.some(c => Y[c.v]) ? `No ${k.t === "Bulls" ? "slaughter bulls" : `${k.aria.toLowerCase()}s`} priced here this year.`
       : "This sale's reports this year didn't include cull cows or bulls."); return false; }
     return yearChart("cull", g, Y, `${k.aria} price this year, last year and the ${D.meta.base_years} average, ${isState() ? stName() : mk.name}`);
   }
@@ -2676,7 +2688,8 @@ details.method .card { margin-top: 10px; }
     const w = rows.find(r => r.now) ;
     $("#cows-sub").textContent = `${isState() ? `All reporting ${stName()} auctions` : mk.name}, last three sale weeks` +
       (w ? ` (${span(w.now.dates[0], lastDay(w.now.dates[1]))})` : "") + ".";
-    const names = { "Breaker 75-80%": ["Breakers", "75-80% lean · fleshier cows"], "Boner 80-85%": ["Boners", "80-85% lean · the most common grade"], "Lean 85-90%": ["Leans", "85-90% lean · thinner cows"] };
+    const names = { "Breaker 75-80%": ["Breakers", "75-80% lean · fleshier cows"], "Boner 80-85%": ["Boners", "80-85% lean · the most common grade"], "Lean 85-90%": ["Leans", "85-90% lean · thinner cows"],
+      "Dairy Boner 80-85%": ["Dairy boners", "80-85% lean · dairy cows"], "Dairy Lean 85-90%": ["Dairy leans", "85-90% lean · dairy cows"] };
     // slaughter bulls over the same three sale weeks as the cows (review item I2; Josh, 11/2/2026), written
     // before any early return so a market without cows never keeps the last market's sentence (Fable, 11/5/2026)
     const bull = B.meta.no_cows ? {} : (B.bulls || {})[S.market] || {}, bn = bull.now;
@@ -2996,6 +3009,7 @@ details.method .card { margin-top: 10px; }
     tx: ["Only five are included here", "USDA reports only five Texas auction barns, four in the Panhandle and West Texas and one in Central Texas, so these prices may not represent the whole state."],
     ut: ["Only three Utah auction barns", "USDA reports only three Utah auction barns (Cedar, Monroe and Salina), so these prices may not represent the whole state."],
     va: ["are state graded sales", "Virginia's prices come from state graded sales: state graders grade the cattle, and they sell in groups of similar grade and weight."],
+    wa: ["USDA reports only one Washington auction", "USDA reports only one Washington auction (Toppenish), so these prices may not represent the whole state."],
     wy: ["Only two Wyoming auction barns", "USDA reports only two Wyoming auction barns (Riverton and Torrington), so these prices may not represent the whole state."],
   };
   const stateShotNote = () => { const n = SHOT_NOTES[B.meta.id]; return n && (B.meta.note || "").includes(n[0]) ? n[1] : null; };
@@ -3023,8 +3037,8 @@ details.method .card { margin-top: 10px; }
     "trend-chart": () => { const Y = D.years[S.market];
       return { title: `${S.tgrp} lb ${vaOn() ? "Value Added " : ""}feeder ${one(S.tcls)} prices, ${place()}`,
         sub: `#1 and #2, ${Y.by === "week" ? "weekly" : "monthly"} average, $/cwt, ${Y.year} vs. recent years` }; },
-    "cull-chart": () => { const k = CULL.find(c => c.v === S.ckind) || CULL[1], Y = (B.cull_years || {})[S.market] || {};
-      return { title: `${k.v === "bulls" ? "Slaughter bull" : `${k.t} cull cow`} prices, ${place()}`,
+    "cull-chart": () => { const k = cullKinds().find(c => c.v === S.ckind) || CULL[1], Y = (B.cull_years || {})[S.market] || {};
+      return { title: `${k.v === "bulls" ? "Slaughter bull" : k.aria} prices, ${place()}`,
         sub: `${cap((k.sub.match(/\(([^)]+)\)/) || [, k.sub])[1])}, ${Y.by === "week" ? "weekly" : "monthly"} average, $/cwt, ${Y.year} vs. recent years` }; },
     "curve-chart": () => { const w = (textOf("#curve-sub").match(/, ([^,]+ vs\. a year earlier)/) || [, "the last 2 weeks vs. a year earlier"])[1];
       return { title: cap(`${vaOn() ? "Value Added " : ""}feeder ${one(S.tcls)} prices by weight, ${stPlace()}`),
