@@ -399,6 +399,7 @@ details.calc#keep-calc { max-width: none; }
 .key { display: inline-block; width: 18px; height: 0; border-top: 3px solid; vertical-align: middle; }
 .key.dash { border-top-style: dashed; }
 .key.dot { border-top-style: dotted; border-top-width: 2px; }   /* the thin today's-prices line (review of build 71) */
+.key.kgap { border-top: 2px dotted var(--ink-2); }   /* a dotted stretch with no sales (Josh, 12/7/2026) */
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--ink-2); margin: 0; padding: 0; list-style: none; }
 .legend li { display: flex; align-items: center; gap: 7px; }
 .k1 { border-color: var(--line-1); } .k2 { border-color: var(--line-2); } .k3 { border-color: var(--line-3); }
@@ -1110,6 +1111,8 @@ details.method .card { margin-top: 10px; }
   const fewTag = () => el("span", { class: "few", text: "Few sales" });
   const warnBox = t => el("p", { class: "warn", role: "note", text: t });
   const fewLegend = () => el("li", {}, [el("span", { class: "fewkey" }), el("span", { text: `Fewer than ${FEW} head` })]);
+  // a dotted stretch over a short run with no sales (Josh, 12/7/2026): weekly lines up to 2 weeks, monthly 1 month
+  const gapLegend = weekly => el("li", {}, [el("span", { class: "key kgap" }), el("span", { text: weekly ? "No sales that week" : "No sales that month" })]);
 
   // ---------- formatting ----------
   const fmt$ = (v, cents = true) => v == null ? "–" : (v < 0 ? "−" : "") +
@@ -1314,7 +1317,7 @@ details.method .card { margin-top: 10px; }
     const H = cfg.height || (small ? 290 : 320);
     const m = { t: 12, r: cfg.endLabels ? (small ? 74 : 104) : 14, b: 30, l: small ? 46 : 54 };
     const all = cfg.series.flatMap(s => s.pts);
-    if (!all.length) { host._redraw = null; host.replaceChildren(el("p", { class: "none", text: cfg.empty || "No sales to chart." })); return; }
+    if (!all.length) { host._redraw = null; host.dataset.bridges = 0; host.replaceChildren(el("p", { class: "none", text: cfg.empty || "No sales to chart." })); return; }
     // Share this chart: the same chart again at the picture's size, with the full month ticks and end labels a phone
     // drops (x.all, endFull) and no tap-to-pick
     host._redraw = (h, ht) => lineChart(h, { ...cfg, height: ht || cfg.height, pick: null, x: { ...cfg.x, ticks: cfg.x.all || cfg.x.ticks },
@@ -1357,15 +1360,32 @@ details.method .card { margin-top: 10px; }
       mkLab.dataset.mx = x;
     }
     // lines, drawn back to front, breaking at gaps
-    const ends = []; let thin = 0;
+    const ends = [], gapXs = []; let thin = 0, bridges = 0;
     [...cfg.series].reverse().forEach(s => {
       if (!s.pts.length) return;
-      let d = "", prev = null;
+      let d = "", prev = null, bd = "";
+      const spans = [];
       for (const p of s.pts) {
         const brk = prev == null || (cfg.gap && p.x - prev.x > cfg.gap);
+        // cfg.bridge (Josh, 12/7/2026): a gap no longer than this is joined by a dotted line in the line's color, with
+        // no dot and no price (the readout says "no sales"); a longer gap stays open, since a line across a season
+        // would suggest prices nobody saw
+        if (brk && prev != null && cfg.bridge && p.x - prev.x <= cfg.bridge) {
+          bd += "M" + X(prev.x).toFixed(1) + "," + Y(prev.y).toFixed(1) + "L" + X(p.x).toFixed(1) + "," + Y(p.y).toFixed(1);
+          spans.push(+(p.x - prev.x).toFixed(2));
+          // the missing weeks (cfg.step apart) or months (cfg.slots: the year chart's 15ths), so the readout can land
+          // there and say so, on the same x as any line that did sell that month
+          if (cfg.slots) gapXs.push(...cfg.slots.filter(x => x > prev.x && x < p.x));
+          else for (let x = prev.x + cfg.step; x < p.x - cfg.step / 2; x += cfg.step) gapXs.push(+x.toFixed(4));
+        }
         d += (brk ? "M" : "L") + X(p.x).toFixed(1) + "," + Y(p.y).toFixed(1);
         prev = p;
       }
+      // fine dots, thinner than any line, the same on every line (the sheep and goat page's look, Josh, 12/7/2026), so a
+      // stretch reads as no data, never as the average's dashes
+      if (bd) { bridges += spans.length;
+        svg.append(svgEl("path", { d: bd, class: "s" + s.cls + " bridge", fill: "none", "stroke-width": 1.4,
+          "stroke-dasharray": "1.4 3", "data-spans": spans.join(" ") })); }
       svg.append(svgEl("path", { d, class: "s" + s.cls, fill: "none", "stroke-width": s.width || 2,
         "stroke-linejoin": "round", "stroke-linecap": "round", ...(s.dash ? { "stroke-dasharray": s.dash } : {}) }));
       for (const p of s.pts) if (s.dots) {
@@ -1419,7 +1439,10 @@ details.method .card { margin-top: 10px; }
       svg.append(a, b);
     }
     // hover / tap layer
-    const xs = [...new Set(all.map(p => p.x))].sort((a, b) => a - b);
+    const xs = [...new Set([...all.map(p => p.x), ...gapXs])].sort((a, b) => a - b);
+    // x inside one of the line's dotted stretches: the readout and the table say "no sales" for it
+    const inGap = (s, x) => { if (!cfg.bridge) return false; const i = s.pts.findIndex(q => q.x > x);
+      if (i <= 0) return false; const g = s.pts[i].x - s.pts[i - 1].x; return g > cfg.gap && g <= cfg.bridge; };
     const cross = svgEl("path", { class: "cross", d: "", visibility: "hidden" });
     const hit = svgEl("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" });
     svg.append(cross, hit);
@@ -1436,13 +1459,13 @@ details.method .card { margin-top: 10px; }
     const showX = best => {
       const r = svg.getBoundingClientRect();
       cur = xs.indexOf(best);
-      const rows = cfg.series.map(s => ({ s, p: s.pts.find(p => p.x === best) })).filter(o => o.p);
+      const rows = cfg.series.map(s => { const p = s.pts.find(p => p.x === best); return p ? { s, p } : inGap(s, best) ? { s } : null; }).filter(Boolean);
       if (!rows.length) return;
       cross.setAttribute("d", `M${X(best)},${m.t} V${H - m.b}`); cross.setAttribute("visibility", "visible");
       const bp = B.find(p => p.x === best);
       tip.replaceChildren(el("b", { text: cfg.xlab(best) }), ...rows.map(({ s, p }) => el("div", { class: "row" }, [
-        el("span", { class: `key k${s.cls}${s.dash ? " dash" : ""}` }),
-        el("span", { text: `${s.name}: ${p.t ?? cfg.yfmt(p.y, true)}${p.head != null ? ` · ${fmtN(p.head)} head` : ""}${p.head != null && p.head < FEW ? " ⚠ few sales" : ""}` })])),
+        el("span", { class: `key k${s.cls}${!p ? " dot" : s.dash ? " dash" : ""}` }),
+        el("span", { text: !p ? `${s.name}: ${s.gapText || "no sales"}` : `${s.name}: ${p.t ?? cfg.yfmt(p.y, true)}${p.head != null ? ` · ${fmtN(p.head)} head` : ""}${p.head != null && p.head < FEW ? " ⚠ few sales" : ""}` })])),
         ...(bp ? [el("div", { class: "row" }, [el("span", { class: "key kband" }),
           el("span", { text: `${cfg.band.name}: ${cfg.yfmt(bp.lo, true)} to ${cfg.yfmt(bp.hi, true)}` })])] : []));
       tip.hidden = false;
@@ -1470,12 +1493,13 @@ details.method .card { margin-top: 10px; }
       });
     }
     // the hidden table: one row per x, one column per series (and the band), the readout's values
-    const cell = (s, x) => { const p = s.pts.find(q => q.x === x); return p ? `${p.t ?? cfg.yfmt(p.y, true)}${p.head != null ? ` (${fmtN(p.head)} head${p.head < FEW ? ", few sales" : ""})` : ""}` : "–"; };
+    const cell = (s, x) => { const p = s.pts.find(q => q.x === x); return p ? `${p.t ?? cfg.yfmt(p.y, true)}${p.head != null ? ` (${fmtN(p.head)} head${p.head < FEW ? ", few sales" : ""})` : ""}` : inGap(s, x) ? (s.gapText || "no sales") : "–"; };
     host.replaceChildren(svg, tip, srTable(cfg.aria || "Chart", [cfg.xname || "", ...cfg.series.map(s => s.name), ...(cfg.band ? [cfg.band.name] : [])],
       xs.map(x => { const bp = B.find(p => p.x === x);
         return [cfg.xlab(x), ...cfg.series.map(s => cell(s, x)), ...(cfg.band ? [bp ? `${cfg.yfmt(bp.lo, true)} to ${cfg.yfmt(bp.hi, true)}` : "–"] : [])]; })));
     // a marker at the right end (120 days kept, the planner's last point): its label goes to the left of the line,
     // measured once the chart is on the page (an estimate while the tab is hidden)
+    host.dataset.bridges = bridges;
     if (mkLab) {
       const mx = +mkLab.dataset.mx, w = mkLab.getComputedTextLength() || mkLab.textContent.length * 7.5;
       if (mx + 6 + w > W - 2) { mkLab.setAttribute("x", mx - 6); mkLab.setAttribute("text-anchor", "end"); }
@@ -2199,14 +2223,16 @@ details.method .card { margin-top: 10px; }
       { cls: 3, pts: ago, name: String(yr - 1), end: String(yr - 1), width: 1.8, markAt: cur.length ? cur[cur.length - 1].x : null,
         labelAt: cur.length ? cur[cur.length - 1].x : null },
       { cls: 2, pts: avg, name: `${base} avg.`, end: narrow ? "3-yr avg." : `${base} avg.`, endFull: `${base} avg.`, dash: "6 4", width: 1.8,
-        markAt: cur.length ? cur[cur.length - 1].x : null, labelAt: cur.length ? cur[cur.length - 1].x : null }].filter(s => s.pts.length);
+        markAt: cur.length ? cur[cur.length - 1].x : null, labelAt: cur.length ? cur[cur.length - 1].x : null,
+        gapText: "not sold in all three years" }].filter(s => s.pts.length);
     $(`#${pre}-legend`).replaceChildren(...series.map(s => el("li", {}, [el("span", { class: `key k${s.cls}${s.dash ? " dash" : ""}` }), el("span", { text: s.name })])));
     const thinT = lineChart($(`#${pre}-chart`), {
       series, x: { min: 0, max: 365, ticks: window.innerWidth < 520 ? ticks.filter((_, i) => i % 2 === 0) : ticks, all: ticks },
-      gap: weekly ? 20 : 45, endLabels: true, callout: true, yfmt: (v, full) => full ? fmt$(v) : "$" + v.toLocaleString("en-US"),
+      gap: weekly ? 10 : 45, bridge: weekly ? 24 : 75, step: 7, slots: weekly ? null : MON3.map((_, i) => doy(`${String(i + 1).padStart(2, "0")}-15`)), endLabels: true, callout: true, yfmt: (v, full) => full ? fmt$(v) : "$" + v.toLocaleString("en-US"),
       // weekly points are labeled by the week's Friday; the week starts that Monday
       xlab: x => { const d = new Date(Date.UTC(yr, 0, 1) + (weekly ? x - 4 : x) * 864e5); return weekly ? `Week of ${MON[d.getUTCMonth()]} ${d.getUTCDate()}` : MON_FULL[d.getUTCMonth()]; },
       xname: weekly ? "Week" : "Month", aria });
+    if (+$(`#${pre}-chart`).dataset.bridges) $(`#${pre}-legend`).append(gapLegend(weekly));
     if (thinT) $(`#${pre}-legend`).append(fewLegend());
     const last = cur[cur.length - 1];
     const near = (arr) => arr.reduce((b, p) => Math.abs(p.x - last.x) < Math.abs(b.x - last.x) ? p : b, arr[0]);
@@ -2254,7 +2280,11 @@ details.method .card { margin-top: 10px; }
     const split = on === "cull" && D.meta.cull_start && r && r.k.v !== "bulls" ? ` USDA has reported dairy cull cows apart from beef cows only since March 2024, so the cull cow lines start then and have no ${base} average.`
       : on === "fed" && r && r.split ? ` USDA has reported beef x dairy fed cattle as their own class only since March 2024 (before that it counted them with dairy steers), so the ${r.k.many} line starts then and has no ${base} average.`
       : on === "calf" && r && !r.avg ? ` The dairy calf chart has no ${base} average: the auctions here didn't report dairy calves in all three of those years.` : "";
+    const dotted = +($({ feeder: "#trend-chart", cull: "#cull-chart", calf: "#calf-chart", fed: "#fed-chart" }[on]).dataset.bridges || 0);
     $("#trend-note").textContent = [monthly, r && r.avg ? `The ${base} average is drawn only for ${wk ? "weeks" : "months"} all three years had sales.` : "",
+      dotted ? (wk ? "A dotted stretch joins a line across one or two weeks with no sales" : "A dotted stretch joins a line across one month with no sales") +
+        (r && r.avg ? ` (on the average, ${wk ? "weeks" : "a month"} not sold in all three years)` : "") +
+        `; it shows no price. Longer gaps are left open.` : "",
       what + split, "USDA lists only part of each sale's cattle on its price lines, and how much it lists has changed in some states, " +
       "so the head sold chart is an estimate: each sale's receipts for this kind of cattle times this group's share of the head USDA listed at that sale. " +
       `It assumes the cattle USDA didn't list sold in the same mix of weights and grades. Only ${B.meta.graded ? "sales" : "auctions"} USDA reported in the same week of every year shown count, ` +
@@ -2480,11 +2510,12 @@ details.method .card { margin-top: 10px; }
       legend.replaceChildren(...series.map(s => el("li", {}, [el("span", { class: `key k${s.cls}${s.dash ? " dash" : ""}` }), el("span", { text: s.name })])));
       sub.textContent = weekly ? "Weekly average, the past 52 weeks." : "Monthly average, the past 60 months.";
       const thin = lineChart(host, { series, x: { min: xmin, max: xmax, ticks: narrow && weekly ? ticks.filter((_, i) => i % 2 === 0) : ticks, all: ticks },
-        gap: weekly ? 20 : 1.5, endLabels: true, yfmt: (v, full) => full ? fmt$(v) : "$" + v.toLocaleString("en-US"),
+        gap: weekly ? 10 : 1.5, bridge: weekly ? 24 : 2.5, step: weekly ? 7 : 1, endLabels: true, yfmt: (v, full) => full ? fmt$(v) : "$" + v.toLocaleString("en-US"),
         xlab: x => { if (weekly) { const d = new Date((x - 4) * 864e5); return `Week of ${MON[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`; }
           return `${MON_FULL[((x % 12) + 12) % 12]} ${Math.floor(x / 12)}`; },
         xname: weekly ? "Week" : "Month", empty: `No ${what} sales to chart for the states picked.`,
         aria: `${what} price ${weekly ? "by week, the past year" : "by month, the past 5 years"}: ${series.map(s => s.name).join(", ")}` });
+      if (+host.dataset.bridges) legend.append(gapLegend(weekly));
       if (thin) legend.append(fewLegend());
     };
     draw("weekly", $("#cmp-week"), $("#cmp-wlegend"), $("#cmp-wsub"));
@@ -2517,6 +2548,9 @@ details.method .card { margin-top: 10px; }
       "between two states can come from those differences, not price alone." +
       (graded.length ? ` ${graded.join(" and ")}'s prices are state graded sales, where calves sell in groups sorted by grade and weight.` : "") +
       (sea.length ? ` ${sea.join(" and ")} ${sea.length > 1 ? "sell" : "sells"} few feeder cattle from May through September, so ${sea.length > 1 ? "their lines skip" : "its line skips"} most of those months.` : "");
+    // the dotted stretches (Josh, 12/7/2026)
+    if (+$("#cmp-week").dataset.bridges || +$("#cmp-month").dataset.bridges)
+      $("#cmp-note").textContent += " A dotted stretch joins a state's line across up to two weeks (weekly chart) or one month (monthly chart) with no sales; it shows no price. Longer gaps are left open.";
   }
 
   // Price gap by year (Josh, 11/25/2026, from his Lexington vs. Cullman table): the first state picked against
@@ -3262,7 +3296,7 @@ details.method .card { margin-top: 10px; }
     const ck = CALF_KINDS.find(c => c.v === S.ccalf) || CALF_KINDS[0], fed = S.ctype === "Fed", fk = FED_KINDS.find(c => c.v === S.cfed) || FED_KINDS[0];
     const what = culls ? (k.v === "bulls" ? "Slaughter bull" : `${k.t} cull cow`) : calves ? `${S.ccw} lb ${ck.one}` : fed ? `Choice ${fk.one}`
       : `${S.cgrp} lb feeder ${one(S.ctype)}`;
-    const names = [...$(weekly ? "#cmp-wlegend" : "#cmp-mlegend").querySelectorAll("li")].filter(li => !li.querySelector(".fewkey")).map(li => li.textContent.trim());
+    const names = [...$(weekly ? "#cmp-wlegend" : "#cmp-mlegend").querySelectorAll("li")].filter(li => !li.querySelector(".fewkey, .kgap")).map(li => li.textContent.trim());
     const ids = [...new Set([S.c1, S.c2, S.c3].filter(Boolean))], solo = names.length < 2;
     // short titles and subtitles (Josh, 11/28/2026): the title names what and where; the subtitle the grade, how often, the
     // unit and the period; method and caveats stay in the notes or on the page
@@ -3393,7 +3427,8 @@ details.method .card { margin-top: 10px; }
         if (x > PAD && x + w > W - PAD) { x = PAD; y += lh; }
         const k = it.key ? it.key.classList : { contains: () => false }, cy = y + lh / 2;
         const col = T[`--line-${["1", "2", "3"].find(n => k.contains("k" + n)) || "1"}`];
-        if (k.contains("fewkey")) parts.push(`<circle cx="${x + 9}" cy="${cy}" r="5" fill="${T["--warn-bg"]}" stroke="${T["--warn-line"]}" stroke-width="2.5"/>`);
+        if (k.contains("kgap")) parts.push(`<line x1="${x + 1.5}" x2="${x + 18}" y1="${cy}" y2="${cy}" stroke="${T["--ink-2"]}" stroke-width="2" stroke-dasharray="2 3"/>`);
+        else if (k.contains("fewkey")) parts.push(`<circle cx="${x + 9}" cy="${cy}" r="5" fill="${T["--warn-bg"]}" stroke="${T["--warn-line"]}" stroke-width="2.5"/>`);
         else if (k.contains("kband")) parts.push(`<rect x="${x}" y="${cy - 6}" width="18" height="12" rx="2" fill="${T["--band"]}" opacity=".6"/>`);
         else if (k.contains("kbar")) parts.push(`<rect x="${x + 3}" y="${cy - 6}" width="12" height="12" rx="2" fill="${col}"/>`);
         else parts.push(`<line x1="${x}" x2="${x + 18}" y1="${cy}" y2="${cy}" stroke="${col}" stroke-width="${k.contains("dot") ? 2 : 3}"${k.contains("dot") ? ' stroke-dasharray="1.5 3"' : k.contains("dash") ? ' stroke-dasharray="5 3"' : ""}/>`);
