@@ -2059,7 +2059,7 @@ details.method .card { margin-top: 10px; }
     const Y = y => m.t + (1 - y / top) * (H - m.t - m.b);
     const kfmt = y => y >= 1e6 ? `${+(y / 1e6).toFixed(1)}M` : y >= 1000 ? `${Math.round(y / 1000)}K` : String(y);
     // name: what is counted (Price trend's head sold chart, 12/7/2026); the About card's chart counts every cattle sold
-    const label = `${name ? `Head sold each month, ${name}, ${place()}` : `Cattle sold each month in ${stName()}`}, ${yr} vs. ${keys.length > 2 ? `${yr - 1} and the ${v.years} average` : yr - 1}`;
+    const label = `${name ? `Estimated head sold each month, ${name}, ${place()}` : `Cattle sold each month in ${stName()}`}, ${yr} vs. ${keys.length > 2 ? `${yr - 1} and the ${v.years} average` : yr - 1}`;
     const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": label });
     for (const t of ticks) {
       const tx = svgEl("text", { x: m.l - 7, y: Y(t) + 4, "text-anchor": "end" }); tx.textContent = kfmt(t); svg.append(tx);
@@ -2255,9 +2255,10 @@ details.method .card { margin-top: 10px; }
       : on === "fed" && r && r.split ? ` USDA has reported beef x dairy fed cattle as their own class only since March 2024 (before that it counted them with dairy steers), so the ${r.k.many} line starts then and has no ${base} average.`
       : on === "calf" && r && !r.avg ? ` The dairy calf chart has no ${base} average: the auctions here didn't report dairy calves in all three of those years.` : "";
     $("#trend-note").textContent = [monthly, r && r.avg ? `The ${base} average is drawn only for ${wk ? "weeks" : "months"} all three years had sales.` : "",
-      what + split, "The head sold chart counts the head in the same lines as the price above (the head each price is averaged over), " +
-      `only at ${B.meta.graded ? "sales" : "auctions"} USDA reported in the same week of every year shown, so an auction USDA added or dropped doesn't read as more or fewer cattle. ` +
-      "A week an auction sold none of these cattle counts as 0."].filter(Boolean).join(" ");
+      what + split, "USDA lists only part of each sale's cattle on its price lines, and how much it lists has changed in some states, " +
+      "so the head sold chart is an estimate: each sale's receipts for this kind of cattle times this group's share of the head USDA listed at that sale. " +
+      `It assumes the cattle USDA didn't list sold in the same mix of weights and grades. Only ${B.meta.graded ? "sales" : "auctions"} USDA reported in the same week of every year shown count, ` +
+      "so an auction USDA added or dropped doesn't read as more or fewer cattle; a week an auction sold none of these cattle counts as 0."].filter(Boolean).join(" ");
   }
 
   function renderFeeder() {
@@ -2296,10 +2297,13 @@ details.method .card { margin-top: 10px; }
     card.hidden = !r;
     if (!r) return;
     const v = r.g.vol, base = D.meta.base_years, same = B.meta.graded ? "sales" : "auctions";
-    $("#tvol-title").textContent = `Head sold: ${r.label}`;
+    // estimated (Josh, 12/7/2026): each sale's receipts for this kind of cattle times this group's share of the head USDA
+    // listed, since how much of a sale USDA lists has changed (Florida, Alabama, Georgia; the export's sale_scale)
+    const rec = { feeder: "feeder", cull: "slaughter", fed: "slaughter", calf: "dairy calf" }[S.tkind] || "feeder";
+    $("#tvol-title").textContent = `Estimated head sold: ${r.label}`;
     const yr = v ? +v.through.slice(0, 4) : r.year;
-    $("#tvol-sub").textContent = `The head behind the price above (${r.lines}), ${isState() ? `same ${stName()} ${same} each year` : `${market().name}, the weeks it sold each year`}, ` +
-      `by month, ${yr} vs. ${v && v.months.avg ? `${yr - 1} and the ${base} average` : yr - 1}.`;
+    $("#tvol-sub").textContent = `Each sale's ${rec} receipts times the share of its listed head in this group (${r.lines}), ` +
+      `${isState() ? `same ${stName()} ${same} each year` : `${market().name}, the weeks it sold each year`}, by month, ${yr} vs. ${v && v.months.avg ? `${yr - 1} and the ${base} average` : yr - 1}.`;
     if (!v || !v.months.now.some(x => x > 0)) {
       $("#tvol-chart").replaceChildren(el("p", { class: "none", text: `None of the ${same} that sold these cattle this year reported in the same weeks a year earlier.` }));
       for (const id of ["#tvol-summary", "#tvol-note"]) $(id).textContent = "";
@@ -2311,7 +2315,7 @@ details.method .card { margin-top: 10px; }
     // this year so far against the same weeks a year earlier, and the average, at the same auctions
     const M = v.months, off = volOff(v), tot = k => M[k].reduce((t, x, i) => t + (off[i] ? 0 : x), 0), n = tot("now");
     const vs = (b, what) => !b ? `none in ${what}` : `${n >= b ? "up" : "down"} ${Math.abs((n - b) / b * 100).toFixed(1)}% from ${what}`;
-    $("#tvol-summary").textContent = `${yr} so far: ${fmtN(n)} head, ${vs(tot("ago"), "the same weeks last year")}` +
+    $("#tvol-summary").textContent = `${yr} so far: about ${fmtN(n)} head, ${vs(tot("ago"), "the same weeks last year")}` +
       (M.avg ? `, ${vs(tot("avg"), `the ${base} average`)}` : "") + ".";
     const pc = x => `${Math.round(x * 100)}%`, split = r.split || (D.meta.cull_start && S.tkind === "cull" && r.k.v !== "bulls");
     const offM = M.m.filter((_, i) => off[i]).map(mo => MON_FULL[mo - 1]);
@@ -3290,7 +3294,7 @@ details.method .card { margin-top: 10px; }
       const why = textOf("#tvol-note").replace(/^Only (auctions|sales) USDA reported in the same weeks of (every year shown|both years) count, so the bars compare years and can run below a month's full total\./,
         "Counts only $1 USDA reported in the same weeks of $2.").replace(/^Only weeks this (auction|sale) sold in (every year shown|both years) count, so the bars compare years and can run below a month's full total\./,
         "Counts only weeks this $1 sold in $2.");
-      return { title: `Head sold, ${r.label}, ${place()}`,
+      return { title: `Estimated head sold, ${r.label}, ${place()}`,
         sub: `Same ${B.meta.graded ? "sales" : "auctions"} each year, by month, ${yr} vs. ${v.months.avg ? `${yr - 1} and the ${D.meta.base_years} average` : yr - 1}`, note: why }; },
     "curve-chart": () => { const w = (textOf("#curve-sub").match(/, ([^,]+ vs\. a year earlier)/) || [, "the last 2 weeks vs. a year earlier"])[1];
       return { title: cap(`${vaOn() ? "Value Added " : ""}feeder ${one(S.tcls)} prices by weight, ${stPlace()}`),
