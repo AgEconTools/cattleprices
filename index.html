@@ -145,6 +145,7 @@ h1 { font: 700 clamp(28px, 5vw, 40px)/1.08 var(--display); margin: 0; text-wrap:
 .tally .row { font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.5; }
 .tally .row b { font-size: 17px; color: var(--ink); }
 .tally .row b.big { color: var(--accent); font-size: 19px; }
+.tally .nohead { font-size: 14px; color: var(--muted); line-height: 1.45; }
 :root[data-theme="dark"] .tally .row b.big { color: var(--line-1); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tally .row b.big { color: var(--line-1); } }
 
@@ -200,6 +201,12 @@ caption { text-align: left; font: 700 16px/1.3 var(--body); padding: 0 0 8px; }
 th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--rule); white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; padding-left: 0; }
 th:last-child, td:last-child { padding-right: 0; }
+/* the dairy calf table's kind headings (12/7/2026): weights under each kind, as the feeder tables, so it fits a phone */
+td.calf-grp { text-align: left; padding: 14px 0 6px; font-weight: 700; font-size: 15px; }
+/* four-figure calf prices need a step down to fit 320 px (12/7/2026) */
+@media (max-width: 359px) { #week-calves td.price, #week-calves td.chg, #week-fed td.price, #week-fed td.chg { font-size: 12.5px; } }
+/* fed cattle grades ("Choice and Prime", "Select and Choice") wrap on a phone, so the table fits its card (12/7/2026) */
+#week-fed tbody td:first-child { white-space: normal; }
 thead th { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 td.price { font-weight: 700; font-size: 17px; }
 #cmp-gap th { white-space: normal; }
@@ -429,8 +436,8 @@ tr.pick td:first-child { box-shadow: inset 3px 0 0 var(--accent); padding-left: 
 /* cows */
 /* This week's cull cow cards (the Cull cows tab until 11/9/2026) and Price trend's cull chart: set here, not
    inline, so the hidden attribute still hides them */
-#week-cows { display: grid; gap: 14px; } #cull-card, #keep-vog-card { display: grid; gap: 10px; }
-#week-cows[hidden], #cull-card[hidden], #keep-vog-card[hidden] { display: none; }
+#week-cows { display: grid; gap: 14px; } #cull-card, #calf-card, #fed-card, #keep-vog-card { display: grid; gap: 10px; }
+#week-cows[hidden], #cull-card[hidden], #calf-card[hidden], #fed-card[hidden], #keep-vog-card[hidden] { display: none; }
 /* Colorado and North Dakota's seasonal markets (11/10/2026): the parts that need a feeder seasonal pattern give way to
    a message; several carry an inline grid, which beats the hidden attribute */
 .keep-part[hidden], .buy-part[hidden], .season-part[hidden], .off-msg[hidden] { display: none !important; }
@@ -543,6 +550,7 @@ details.method .card { margin-top: 10px; }
   .tally .lead { font-size: 13px; }
   .tally .row { font-size: 13.5px; line-height: 1.4; }
   .tally .row b { font-size: 15px; } .tally .row b.big { font-size: 16px; }
+  .tally .nohead { font-size: 13px; line-height: 1.4; }
   /* the three counts side by side, number over its label (Josh, 11/26/2026: one line needs ~400 px, a 375 phone has 339) */
   .tally .row { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; column-gap: 22px; line-height: 1.3; }
   .tally .row .sep { display: none; }
@@ -668,6 +676,9 @@ details.method .card { margin-top: 10px; }
     <div class="controls"><div class="seg" id="week-class"></div></div>
     <div class="card tablewrap"><table id="week-feeders"></table></div>
     <div class="card tablewrap"><table id="week-slaughter"></table></div>
+    <div class="card tablewrap" hidden><table id="week-calves"></table></div>
+    <p class="note" id="calves-head" hidden></p>
+    <div class="card tablewrap" hidden><table id="week-fed"></table></div>
     <div id="week-cows" hidden>
       <div>
         <h3 style="margin:0;font:700 17px/1.3 var(--body)">What are cull cows bringing?</h3>
@@ -695,6 +706,28 @@ details.method .card { margin-top: 10px; }
       <ul class="legend" id="trend-legend"></ul>
       <div class="chart" id="trend-chart"></div>
       <p class="note" id="trend-season" style="margin:0"></p>
+    </div>
+    <!-- dairy calves (Pennsylvania, New York; 12/7/2026): beef x dairy and Holstein calves, #1, by 20-lb group -->
+    <div class="card" id="calf-card" hidden>
+      <div>
+        <h3 style="margin:0;font:700 17px/1.3 var(--body)">Dairy calves</h3>
+        <p class="note" id="calf-sub"></p>
+      </div>
+      <div class="controls"><div class="seg" id="calf-kind"></div><div class="chips" id="calf-weight" aria-label="Weight group"></div></div>
+      <p style="margin:0;font-weight:600" id="calf-summary"></p>
+      <ul class="legend" id="calf-legend"></ul>
+      <div class="chart" id="calf-chart"></div>
+    </div>
+    <!-- fed cattle (12/7/2026): finished steers and heifers, Choice, where the state sells them every week -->
+    <div class="card" id="fed-card" hidden>
+      <div>
+        <h3 style="margin:0;font:700 17px/1.3 var(--body)">Fed cattle</h3>
+        <p class="note" id="fed-sub"></p>
+      </div>
+      <div class="controls"><div class="seg" id="fed-kind"></div></div>
+      <p style="margin:0;font-weight:600" id="fed-summary"></p>
+      <ul class="legend" id="fed-legend"></ul>
+      <div class="chart" id="fed-chart"></div>
     </div>
     <div class="card" id="cull-card">
       <div>
@@ -1061,7 +1094,9 @@ details.method .card { margin-top: 10px; }
     set(k, v) { try { localStorage.setItem("mscp." + k, v); } catch (e) { /* private window */ } }
   };
   const S = { tab: "week", market: "state", week: "latest", wcls: "Steers", lots: "plain", calcOpen: false,
-              tcls: "Steers", tgrp: "500-600", ckind: "boner", c1: null, c2: "", c3: "", ctype: "Steers", cgrp: "500-600", cgrade: "boner", scls: "Steers", sgrp: "500-600",
+              tcls: "Steers", tgrp: "500-600", ckind: "boner", c1: null, c2: "", c3: "", ctype: "Steers", cgrp: "500-600", cgrade: "boner",
+              calfk: "bx_bulls", calfw: "80-100", ccalf: "bx_bulls", ccw: "80-100", fedk: "steers", cfed: "steers",   // dairy calves: Price trend, Compare
+              scls: "Steers", sgrp: "500-600",
               kcls: "Steers", kw: 500, days: 60, adg: 1.5, cog: null, dl: 1, koth: null, poth: null,   // other costs, $/head (blank = not used; review, build 65)
               kint: null, pint: null,   // interest, % a year, simple interest for the days kept (blank = not used; review of build 71)
               // Josh, 11/12/2026: the keep table and chart's price change (%, never remembered: 0 on every visit); head
@@ -1149,6 +1184,27 @@ details.method .card { margin-top: 10px; }
   // cows and bulls and leaves off the feeder tabs and the Regular lots / Value Added switch; a link to one opens This week
   const cullsOnly = () => !!(B && B.meta.culls_only);
   const FEEDER_TABS = new Set(["keep", "buy", "bull"]);
+  // the dairy view (Pennsylvania, New York; 12/7/2026): a culls-only state whose page leads with dairy calves, beef x
+  // dairy first: This week's Dairy calves table, Price trend's calf chart and Compare's Dairy calves lines
+  const dairyCalves = () => !!(B && B.meta.dairy_calves);
+  const CALF_KINDS = [{ v: "bx_bulls", t: "Beef x dairy bulls", one: "beef x dairy bull calf", many: "beef x dairy bull calves" },
+    { v: "bx_heifers", t: "Beef x dairy heifers", one: "beef x dairy heifer calf", many: "beef x dairy heifer calves" },
+    { v: "hol_bulls", t: "Holstein bulls", one: "Holstein bull calf", many: "Holstein bull calves" }];
+  const CALF_GROUPS = ["80-100", "100-120"];
+  const isCalf = item => /^(Beef x dairy|Holstein) /.test(item);
+  // fed cattle (12/7/2026): finished steers and heifers where the state's barns sell them every week (the export's
+  // meta.fed, [kind, grade] rows: Iowa, South Dakota, Pennsylvania, Illinois, New York, Missouri). This week's Fed
+  // cattle table by USDA quality grade, Price trend's fed chart (Choice) and Compare's Fed cattle lines (Choice)
+  const FED_KINDS = [{ v: "steers", t: "Steers", item: "Fed steers", one: "fed steer", many: "fed steers" },
+    { v: "heifers", t: "Heifers", item: "Fed heifers", one: "fed heifer", many: "fed heifers" },
+    { v: "bx_steers", t: "Beef x dairy steers", item: "Fed beef x dairy steers", one: "fed beef x dairy steer", many: "fed beef x dairy steers" },
+    { v: "bx_heifers", t: "Beef x dairy heifers", item: "Fed beef x dairy heifers", one: "fed beef x dairy heifer", many: "fed beef x dairy heifers" },
+    { v: "dairy_steers", t: "Dairy steers", item: "Fed dairy steers", one: "fed dairy steer", many: "fed dairy steers" }];
+  const isFed = item => item.startsWith("Fed ");
+  const fedState = () => !!(B && (B.meta.fed || []).length);
+  // a barn has the view only where it sold fed cattle this year (its Price trend lines)
+  const fedHere = () => fedState() && (isState() || Object.keys((B.fed_years || {})[S.market] || {}).some(k => k !== "year"));
+  const fedChoice = () => FED_KINDS.filter(c => (B.meta.fed || []).some(r => r[0] === c.v && r[1] === "Choice"));
   // a culls-only state whose cull history starts at the dairy split (Washington, 12/3/2026) has no seasonal pattern yet,
   // so its Seasonal trend tab is off too
   const tabOff = t => cullsOnly() && (FEEDER_TABS.has(t) || (t === "season" && !B.season.series["Cull cows"]));
@@ -1636,11 +1692,19 @@ details.method .card { margin-top: 10px; }
     const sp = sold("prior"), sy = sold("year_ago"), once = same && !sp && !sy;
     // the dots are their own spans so a phone can drop them and set the three counts side by side (Josh, 11/26/2026)
     const dot = () => el("span", { class: "sep", "aria-hidden": "true", text: " · " });
+    // a report that sold cattle but gave no receipts (USDA's Dec. 4, 2026 Terra Alta, WV report) has no head count:
+    // the export leaves it out of all three counts and names it here; with no count at all, the line says so, never 0
+    const nr = r.no_receipts || [];
+    const nrText = !nr.length ? "" : !isState() ? "USDA's report for this sale doesn't give a head count."
+      : `USDA's report${nr.length > 1 ? "s" : ""} for ${andList(nr)} ${nr.length > 1 ? "don't" : "doesn't"} give a head count` +
+        (rc.week == null ? "." : ", so the counts leave " + (nr.length > 1 ? "them" : "it") + " out.");
     t.replaceChildren(
       el("div", { class: "lead", text: lead }),
-      el("div", { class: "row" }, [item(rc.week, "head sold", true), dot(),
+      rc.week == null && nr.length ? el("div", { class: "nohead", text: nrText })
+      : el("div", { class: "row" }, [item(rc.week, "head sold", true), dot(),
         item(rc.prior, (!isState() || !underWay(r) ? "the week before" : "last week") + (once ? "" : sp || same)), dot(),
-        item(rc.year_ago, "a year ago" + (once ? ` (same ${r.reports} auction${r.reports === 1 ? "" : "s"})` : sy || same))]));
+        item(rc.year_ago, "a year ago" + (once ? ` (same ${r.reports} auction${r.reports === 1 ? "" : "s"})` : sy || same))]),
+      ...(rc.week != null && nr.length ? [el("div", { class: "nohead", text: nrText })] : []));
     YTD = y.ytd != null ? { n: y.ytd, yr: y.through.slice(0, 4), pct: ytdP } : null;
     const g = D.meta.generated || "", gd = g.slice(0, 10);   // ISO with offset, written in Central time
     const ver = D.meta.build ? `version ${D.meta.build}, ` : "";   // commits to the page code; "+" = uncommitted edits (support)
@@ -1725,7 +1789,9 @@ details.method .card { margin-top: 10px; }
 
   // "600-700 lb steers", "600-700 lb Value Added heifers", "Cows, Boner": what the range box is for
   const rowTitle = (r, label) => /^(Steers|Heifers) /.test(r.item)
-    ? `${label(r)} lb ${vaOn() ? "Value Added " : ""}${r.item.split(" ")[0].toLowerCase()}` : label(r);
+    ? `${label(r)} lb ${vaOn() ? "Value Added " : ""}${r.item.split(" ")[0].toLowerCase()}`
+    : isCalf(r.item) ? r.item.replace(/ (\d+-\d+)$/, ", $1 lb")
+    : isFed(r.item) ? r.item + (r.weight ? `, ${fmtN(r.weight)} lb average` : "") : label(r);
   function reportRows(rows, label) {
     return rows.map(r => {
       const few = r.head > 0 && r.head < FEW;
@@ -1776,8 +1842,14 @@ details.method .card { margin-top: 10px; }
     // a barn whose sale had no feeder cattle (Missouri's cow sales) opens on Cows & bulls, not an empty feeder
     // table; the viewer's class comes back at the next barn (Fable, version 38)
     const noFeeders = cullsOnly() || (!isState() && r.groups && !r.groups.includes("Feeder Cattle"));
-    if (cullsOnly()) {                 // a culls-only state: Cows & bulls only; the viewer's class comes back in the next state
-      if (S.wcls !== "Cows") { WCLS_BEFORE = S.wcls; S.wcls = "Cows"; }
+    if (cullsOnly()) {                 // a culls-only state: Cows & bulls (and Dairy calves, which lead where shown);
+      // fed cattle are there to pick but never lead (Illinois still opens on Cows & bulls)
+      const ok = [...(dairyCalves() ? ["Calves"] : []), "Cows", ...(fedHere() ? ["Fed"] : [])];   // the viewer's feeder class comes back in the next state
+      if (!ok.includes(S.wcls)) { if (!["Calves", "Fed"].includes(S.wcls)) WCLS_BEFORE = S.wcls; S.wcls = ok[0]; }
+      AUTO_COWS = null;
+    } else if (S.wcls === "Calves" || (S.wcls === "Fed" && !fedHere())) {  // from a dairy or fed cattle state to one without
+      S.wcls = WCLS_BEFORE || "Steers"; WCLS_BEFORE = null; AUTO_COWS = null;
+    } else if (S.wcls === "Fed") {     // the viewer's pick stays, at a barn with no feeder cattle too
       AUTO_COWS = null;
     } else if (noFeeders && !B.meta.no_cows && AUTO_COWS !== S.market) {
       if (S.wcls !== "Cows") { WCLS_BEFORE = S.wcls; S.wcls = "Cows"; }
@@ -1786,22 +1858,29 @@ details.method .card { margin-top: 10px; }
       if (WCLS_BEFORE && S.wcls === "Cows") S.wcls = WCLS_BEFORE;
       WCLS_BEFORE = null; AUTO_COWS = null;
     }
-    seg($("#week-class"), [...(cullsOnly() ? [] : CLS), ...(B.meta.no_cows ? [] : [{ v: "Cows", t: "Cows & bulls" }])], () => S.wcls, v => { S.wcls = v; WCLS_BEFORE = null; });   // the viewer's own pick stays
-    const cows = S.wcls === "Cows";
-    $("#week-feeders").parentElement.hidden = cows;
+    seg($("#week-class"), [...(cullsOnly() ? [] : CLS), ...(dairyCalves() ? [{ v: "Calves", t: "Dairy calves" }] : []),
+      ...(fedHere() ? [{ v: "Fed", t: "Fed cattle" }] : []), ...(B.meta.no_cows ? [] : [{ v: "Cows", t: "Cows & bulls" }])], () => S.wcls, v => { S.wcls = v; WCLS_BEFORE = null; });   // the viewer's own pick stays
+    const cows = S.wcls === "Cows", calves = S.wcls === "Calves", fed = S.wcls === "Fed";
+    $("#week-feeders").parentElement.hidden = cows || calves || fed;
+    $("#week-fed").parentElement.hidden = !fed;
     $("#week-slaughter").parentElement.hidden = !cows;
+    $("#week-calves").parentElement.hidden = !calves;
+    $("#calves-head").hidden = !calves;
     $("#week-cows").hidden = !cows;
     if (cows) renderCows();
     // a link to the MSU Extension tool that goes with this class (ADDRESS_STANDARD.md; Josh, 11/10/2026)
     // the stocker budget link came off the feeder view (Josh, 11/12/2026); the drought link stays on both
     $("#week-tools").innerHTML = (cows
       ? 'Beef import and export volumes: <a href="../beeftrade/#imports">U.S. Beef Trade</a>. '
+      : calves ? "" : fed ? 'National fed cattle prices, the direct trade with packers: <a href="../livecattle/">Live Cattle and Boxed Beef</a>. '
       : 'What a calf of a given weight is worth: <a href="#keep">Sell or keep</a>. ')   // review of build 70 (11/16/2026)
       + `Drought in ${D.meta.state} this week, county by county: <a href="../drought/?state=${D.meta.id}#map">Beef Cattle Drought Tracker</a>.`;
     const feed = r.rows.filter(x => x.item.startsWith(S.wcls));
-    const sl = r.rows.filter(x => !x.item.startsWith("Steers") && !x.item.startsWith("Heifers"));
-    const anyThin = !cows && noFeeders ? false : (cows ? sl : feed).some(x => (x.head > 0 && x.head < FEW) || [x.chg_head, x.chg_yr_head].some(h => h && Math.min(...h) < FEW));
-    if (!cows) $("#week-feeders").replaceChildren(el("caption", {}, [document.createTextNode(`${vaOn() ? "Value Added feeder" : "Feeder"} ${S.wcls.toLowerCase()}, #1 and #2, $/cwt`),
+    const sl = r.rows.filter(x => /^(Cull cows|Dairy cows|Slaughter bulls)/.test(x.item));
+    const cv = r.rows.filter(x => isCalf(x.item));
+    const fv = r.rows.filter(x => isFed(x.item) && (isState() || x.price != null || x.chg != null));   // a barn: its own fed rows
+    const anyThin = !cows && !calves && !fed && noFeeders ? false : (cows ? sl : calves ? cv : fed ? fv : feed).some(x => (x.head > 0 && x.head < FEW) || [x.chg_head, x.chg_yr_head].some(h => h && Math.min(...h) < FEW));
+    if (!cows && !calves && !fed) $("#week-feeders").replaceChildren(el("caption", {}, [document.createTextNode(`${vaOn() ? "Value Added feeder" : "Feeder"} ${S.wcls.toLowerCase()}, #1 and #2, $/cwt`),
       anyThin ? el("p", { class: "legend-few", text: "⚠ Under 20 head: one or two lots can swing the price. A gray change compares with a week of under 20 head." }) : null]),
       thead("Weight (lb)", now, vs + same, same), el("tbody", {}, noFeeders
         ? el("tr", {}, el("td", { colspan: "5", class: "none", text: "This sale's report didn't include feeder cattle." }))
@@ -1809,17 +1888,58 @@ details.method .card { margin-top: 10px; }
     if (cows) $("#week-slaughter").replaceChildren(el("caption", {}, [document.createTextNode("Cull cows and slaughter bulls, $/cwt"),
       anyThin ? el("p", { class: "legend-few", text: "⚠ Under 20 head: one or two lots can swing the price. A gray change compares with a week of under 20 head." }) : null]),
       thead("Class", now, vs + same, same), el("tbody", {}, reportRows(sl, x => x.item.replace("Cull cows, ", "Cows, ").replace("Slaughter bulls, YG 1-2", "Bulls, YG 1-2"))));
+    if (calves) renderCalves(cv, anyThin, now, vs, same);
+    if (fed) renderFedTable(fv, anyThin, now, vs, same);
     renderFacts(r);
     const notes = [];
     notes.push(`Each change compares only auctions that priced that class in both weeks. "${vs[4].toUpperCase() + vs.slice(5)}" is the week of ${day(r.prior)}; "a year ago" is the week of ${day(r.year_ago, true)}.`);
     notes.push("Tap or hover on a price for its range. Most sold is where the middle 80% of head sold, by each lot's average price (shown at 20 head or more); full range is the lowest to highest price reported.");
     if (vaOn()) notes.push("Cull cow and bull prices, the head counts and the weeks compared are the same as for regular lots.");
+    if (calves) notes.push("Dairy calves are USDA grade #1, priced per hundredweight (cwt) as USDA reports them, by 20-lb weight group. " +
+      "Beef x dairy calves are beef-sired calves out of dairy cows; Holstein calves are listed apart. Holstein heifers are left off: few sell, since most are kept. " +
+      "The value per head is the price times the group's average weight this week.");
+    if (fed) notes.push("Fed cattle are finished steers and heifers sold for slaughter, priced per hundredweight (cwt) live, by USDA " +
+      "quality grade as reported, with yield grades pooled and Average dressing only. Lots sold under a program (such as Certified or Natural) " +
+      "and cattle going back on feed are left out. Beef x dairy and dairy steers are listed apart, as USDA has reported them since March 2024. " +
+      `These are prices at ${stName()} auctions, not the direct trade between feedlots and packers where most fed cattle sell. Tap a price for the average weight.`);
     if (cows) notes.push("Cull cow value per head is the price times the average weight sold, over the last three sale weeks. The " +
       "change from a year ago is figured at today's average weight, so a lighter or heavier mix of cows isn't counted as a price change.");
     // graded, special and board sales: the footer says they're out and the About box lists any recent ones; Virginia,
     // whose prices are graded sales, says which aren't in (Fable, 11/5/2026; Josh, 11/5/2026)
     if (D.meta.graded) notes.push("Board sales and other graded sales aren't in these prices.");
     $("#week-note").textContent = notes.join(" ");
+  }
+
+  // This week's Dairy calves table (12/7/2026): beef x dairy bulls and heifers, then Holstein bulls, #1, by 20-lb group,
+  // a heading row for each kind with its weights under it (one long label per row ran 468 px wide on a 375 px phone),
+  // and under the table each kind's value per head at this week's price and average weight
+  function renderCalves(cv, anyThin, now, vs, same) {
+    const wt = x => x.item.match(/(\d+-\d+)$/)[1];      // "Weight (lb)" heads the column, as in the feeder tables
+    const body = CALF_KINDS.flatMap(k => { const xs = cv.filter(x => x.item.startsWith(k.t + " "));
+      return xs.length ? [el("tr", {}, el("td", { colspan: "5", class: "calf-grp", text: k.t })), ...reportRows(xs, wt)] : []; });
+    $("#week-calves").replaceChildren(el("caption", {}, [document.createTextNode("Dairy calves, #1, $/cwt"),
+      anyThin ? el("p", { class: "legend-few", text: "⚠ Under 20 head: one or two lots can swing the price. A gray change compares with a week of under 20 head." }) : null]),
+      thead("Weight (lb)", now, vs + same, same), el("tbody", {}, body.length ? body
+        : el("tr", {}, el("td", { colspan: "5", class: "none", text: "No dairy calves priced in this report." }))));
+    // one short line per kind, not one run-on sentence: "Beef x dairy bulls: about $1,262 at 90 lb, $1,348 at 105 lb"
+    const per = CALF_KINDS.map(k => {
+      const xs = cv.filter(x => x.price != null && x.weight && x.item.startsWith(k.t + " "));
+      return xs.length ? `${k.t}: about ${xs.map(x => `${fmt$(Math.round(x.price * x.weight / 100), false)} at ${x.weight} lb`).join(", ")}` : null;
+    }).filter(Boolean);
+    $("#calves-head").replaceChildren(...(per.length ? [el("strong", { text: "Value per head at this week's average weights" }),
+      ...per.flatMap(t => [el("br"), document.createTextNode(t)])] : []));
+  }
+
+  // This week's Fed cattle table (12/7/2026): a heading row for each class (Steers, Heifers, Beef x dairy steers ...)
+  // with its USDA quality grades under it, live $/cwt; the grade's average weight sits in the price's range box
+  function renderFedTable(fv, anyThin, now, vs, same) {
+    const grade = x => x.item.split(", ")[1];
+    const body = FED_KINDS.flatMap(k => { const xs = fv.filter(x => x.item.startsWith(k.item + ", "));
+      return xs.length ? [el("tr", {}, el("td", { colspan: "5", class: "calf-grp", text: k.t })), ...reportRows(xs, grade)] : []; });
+    $("#week-fed").replaceChildren(el("caption", {}, [document.createTextNode("Fed cattle, live weight, $/cwt"),
+      anyThin ? el("p", { class: "legend-few", text: "⚠ Under 20 head: one or two lots can swing the price. A gray change compares with a week of under 20 head." }) : null]),
+      thead("Grade", now, vs + same, same), el("tbody", {}, body.length ? body
+        : el("tr", {}, el("td", { colspan: "5", class: "none", text: "No fed cattle priced in this report." }))));
   }
 
   // sale facts: plain numbers about this sale (or week) against the same market's own year, no rankings
@@ -1832,7 +1952,8 @@ details.method .card { margin-top: 10px; }
     const items = [];
     const add = (k, v, sub, wide) => items.push(el("div", wide ? { class: "wide" } : {}, [el("dt", { text: k }), el("dd", {}, [typeof v === "string" ? document.createTextNode(v) : v, sub ? el("small", { text: sub }) : null])]));
     const here = isState() ? weekWord(r) : "this sale";
-    add("Cattle sold", `${fmtN(r.receipts.week)} head`, isState() ? (soFar(r) ? "" : reported(r).slice(2, -1))   // "so far" count only in the top strip
+    if (r.receipts.week == null && (r.no_receipts || []).length) add("Cattle sold", "Not reported", "No head count in USDA's report");
+    else add("Cattle sold", `${fmtN(r.receipts.week)} head`, isState() ? (soFar(r) ? "" : reported(r).slice(2, -1))   // "so far" count only in the top strip
       : `Sold on ${day(r.sale, true)}` + (!cullsOnly() && r.groups && !r.groups.includes("Feeder Cattle") ? "; feeder cattle not in the report" : ""));
     if (YTD) add(`Sold so far in ${YTD.yr}`, `${fmtN(YTD.n)} head`,
       YTD.pct != null ? `${Math.abs(YTD.pct).toFixed(1)}% ${YTD.pct >= 0 ? "more" : "fewer"} than last year, same sale weeks` : "");
@@ -2080,7 +2201,7 @@ details.method .card { margin-top: 10px; }
     $(`#${pre}-legend`).replaceChildren(...series.map(s => el("li", {}, [el("span", { class: `key k${s.cls}${s.dash ? " dash" : ""}` }), el("span", { text: s.name })])));
     const thinT = lineChart($(`#${pre}-chart`), {
       series, x: { min: 0, max: 365, ticks: window.innerWidth < 520 ? ticks.filter((_, i) => i % 2 === 0) : ticks, all: ticks },
-      gap: weekly ? 20 : 45, endLabels: true, callout: true, yfmt: (v, full) => full ? fmt$(v) : "$" + v,
+      gap: weekly ? 20 : 45, endLabels: true, callout: true, yfmt: (v, full) => full ? fmt$(v) : "$" + v.toLocaleString("en-US"),
       // weekly points are labeled by the week's Friday; the week starts that Monday
       xlab: x => { const d = new Date(Date.UTC(yr, 0, 1) + (weekly ? x - 4 : x) * 864e5); return weekly ? `Week of ${MON[d.getUTCMonth()]} ${d.getUTCDate()}` : MON_FULL[d.getUTCMonth()]; },
       xname: weekly ? "Week" : "Month", aria });
@@ -2107,14 +2228,25 @@ details.method .card { margin-top: 10px; }
     const Y = D.years[S.market], mk = market();
     // a culls-only state: the cull cow and bull chart alone (no feeder chart, weight groups or price by weight)
     for (const id of ["#trend-ctl", "#trend-card", "#curve-card", "#trend-sub"]) $(id).hidden = cullsOnly();
+    $("#calf-card").hidden = !dairyCalves();
+    $("#fed-card").hidden = !fedHere();
+    const fedC = fedHere() ? renderFedChart() : null;
     if (cullsOnly()) {
       const avgC = renderCull(), weekly = ((B.cull_years || {})[S.market] || {}).by === "week";
-      $("#trend-note").textContent = (weekly ? "" : "Single auctions are shown by month because weekly samples at one barn are often small.") +
-        (avgC ? ` The ${D.meta.base_years} average is drawn only for ${weekly ? "weeks" : "months"} all three years had sales.` : "") +
+      const calf = dairyCalves() ? renderCalf() : null, Yc = ((B.calf_years || {})[S.market] || {});
+      // a state where few dairy calves sell each week (New York) charts them by month statewide too
+      const monthly = !weekly ? "Single auctions are shown by month because weekly samples at one barn are often small."
+        : calf && Yc.by !== "week" ? `Dairy calves are shown by month because few sell in ${stName()} each week.` : "";
+      const calfAvg = !!(calf && calf.avg), wkWord = (calfAvg ? Yc.by === "week" : weekly) ? "weeks" : "months";
+      $("#trend-note").textContent = monthly +
+        (calf && !calf.avg ? ` The dairy calf chart has no ${D.meta.base_years} average: the auctions here didn't report dairy calves in all three of those years.` : "") +
+        (calf ? " Dairy calves are USDA grade #1." : "") +
+        (avgC || calfAvg ? ` The ${D.meta.base_years} average is drawn only for ${wkWord} all three years had sales.` : "") +
         " Cull cows are Average dressing; slaughter bulls are Yield Grade 1 and 1-2, Average dressing." +
         // USDA has reported dairy cull cows apart from beef cows since March 2024; before that most of this state's cull
         // cows were dairy, so its cow lines start then (the export's cull_start; Washington, 12/3/2026)
-        (D.meta.cull_start ? ` USDA has reported dairy cull cows apart from beef cows only since March 2024, so the cull cow lines start then and have no ${D.meta.base_years} average.` : "");
+        (D.meta.cull_start ? ` USDA has reported dairy cull cows apart from beef cows only since March 2024, so the cull cow lines start then and have no ${D.meta.base_years} average.` : "") +
+        fedNote(fedC);
       return;
     }
     seg($("#trend-class"), CLS, () => S.tcls, v => S.tcls = v);
@@ -2140,8 +2272,27 @@ details.method .card { margin-top: 10px; }
     renderCurve();
     const avgNote = avgF || avgC ? ` The ${base} average is drawn only for ${weekly ? "weeks" : "months"} all three years had sales.` : "";
     $("#trend-note").textContent = (weekly ? "" : "Single auctions are shown by month because weekly samples at one barn are often small.") + avgNote +
-      (B.meta.no_cows ? "" : " Cull cows are Average dressing; slaughter bulls are Yield Grade 1 and 1-2, Average dressing.");
+      (B.meta.no_cows ? "" : " Cull cows are Average dressing; slaughter bulls are Yield Grade 1 and 1-2, Average dressing.") + fedNote(fedC);
   }
+
+  // Price trend's fed cattle chart (12/7/2026): Choice, one class at a time, this year vs. last year vs. the base years
+  // (none for beef x dairy and dairy steers, whose lines start at USDA's March 2024 split). Each line is weekly or
+  // monthly on its own ("by"), monthly where few sell each week. Returns { avg, by, k, split } or null
+  function renderFedChart() {
+    const Y = (B.fed_years || {})[S.market] || {}, kinds = FED_KINDS.filter(c => Y[c.v]), mk = market();
+    if (!kinds.some(c => c.v === S.fedk)) S.fedk = (kinds[0] || FED_KINDS[0]).v;
+    const k = FED_KINDS.find(c => c.v === S.fedk), g = Y[k.v];
+    seg($("#fed-kind"), kinds.length ? kinds : [k], () => k.v, v => S.fedk = v);
+    $("#fed-sub").textContent = `Choice ${k.many}, live weight, ${isState() ? `all reporting ${stName()} auctions` : mk.name}. ` +
+      `${g && g.by === "week" ? "Weekly" : "Monthly"} average, $/cwt.`;
+    if (!g) { noChart("fed", "This sale's reports this year didn't include fed cattle."); return null; }
+    const split = !["steers", "heifers"].includes(k.v);
+    return { avg: yearChart("fed", g, { by: g.by, year: Y.year }, `Choice ${k.one} price this year, last year${split ? "" : ` and the ${D.meta.base_years} average`}, ` +
+      `${isState() ? stName() : mk.name}`), by: g.by, k, split };
+  }
+  const fedNote = f => !f ? "" : (f.by !== "week" && isState() ? ` ${cap(f.k.many)} are shown by month because few sell in ${stName()} each week.` : "") +
+    (f.split ? ` USDA has reported beef x dairy fed cattle as their own class only since March 2024 (before that it counted them with dairy steers), so the ${f.k.many} line starts then and has no ${D.meta.base_years} average.` : "") +
+    " Fed cattle are USDA Choice, live weight, Average dressing.";
 
   // Price trend's third chart (Josh, 11/12/2026; collapsed under Sell or keep until then): statewide price by
   // weight class, the last two weeks vs. a year earlier, for the class picked above, the weight group marked
@@ -2158,7 +2309,7 @@ details.method .card { margin-top: 10px; }
     const thinC = lineChart($("#curve-chart"), {
       series: [{ cls: 1, pts: toPts(now), name: "Last 2 weeks", dots: true, width: 2.4 },
                { cls: 1, pts: toPts(ago), name: "Year ago", dash: "6 5", width: 1.8 }],
-      x: { min: 250, max: 950, ticks }, gap: 60, yfmt: (v, full) => full ? fmt$(v) : "$" + v,
+      x: { min: 250, max: 950, ticks }, gap: 60, yfmt: (v, full) => full ? fmt$(v) : "$" + v.toLocaleString("en-US"),
       xlab: x => `${x - 25}-${x + 25} lb`, ...(g0 ? { marker: { x: g0 + 50, t: `${S.tgrp} lb` } } : {}),
       xname: "Weight class",
       aria: `${vaOn() ? "Value Added " : ""}${S.tcls.toLowerCase()} price by weight, last two weeks and a year ago, ${stName()}`, empty: "No sales to chart." });
@@ -2190,6 +2341,22 @@ details.method .card { margin-top: 10px; }
     return yearChart("cull", g, Y, `${k.aria} price this year, last year and the ${D.meta.base_years} average, ${isState() ? stName() : mk.name}`);
   }
 
+  // Price trend's dairy calf chart (12/7/2026): one kind and 20-lb group, this year vs. last year vs. the base years.
+  // Returns { avg: whether the base years' line was drawn }, or null when nothing was charted
+  function renderCalf() {
+    const Y = (B.calf_years || {})[S.market] || {}, k = CALF_KINDS.find(c => c.v === S.calfk) || CALF_KINDS[0], mk = market();
+    seg($("#calf-kind"), CALF_KINDS, () => k.v, v => S.calfk = v);
+    const groups = CALF_GROUPS.filter(g => Y[`${k.v} ${g}`]);
+    if (!groups.includes(S.calfw)) S.calfw = groups[0] || CALF_GROUPS[0];
+    chips($("#calf-weight"), groups.map(g => ({ v: g, t: `${g} lb` })), () => S.calfw, v => S.calfw = v);
+    $("#calf-sub").textContent = `${S.calfw} lb ${k.t.replace(/^Beef/, "beef")}, #1, ${isState() ? `all reporting ${stName()} auctions` : mk.name}. ` +
+      `${Y.by === "week" ? "Weekly" : "Monthly"} average, $/cwt.`;
+    const g = Y[`${k.v} ${S.calfw}`];
+    if (!g) { noChart("calf", groups.length || CALF_KINDS.some(c => CALF_GROUPS.some(w => Y[`${c.v} ${w}`])) ? `No ${k.many} priced here this year.`
+      : "This sale's reports this year didn't include dairy calves."); return null; }
+    return { avg: yearChart("calf", g, Y, `${S.calfw} lb ${k.one} price this year, last year and the ${D.meta.base_years} average, ${isState() ? stName() : mk.name}`) };
+  }
+
   // ---------- compare states (Josh, 11/10/2026) ----------
   // Up to three states on one chart, statewide only (never barns: one barn's sales are too thin). Each state's
   // file (data/cmp_<st>.json) loads when it is picked. No rankings: the lines, end labels and a note on why states
@@ -2211,14 +2378,27 @@ details.method .card { margin-top: 10px; }
       sel.value = v || "";
     };
     fill($("#cmp-s1"), S.c1, false); fill($("#cmp-s2"), S.c2, true); fill($("#cmp-s3"), S.c3, true);
-    seg($("#cmp-type"), [...CLS, { v: "Culls", t: "Cull cows & bulls" }], () => S.ctype, v => S.ctype = v);
-    const culls = S.ctype === "Culls", k = CULL.find(c => c.v === S.cgrade) || CULL[1];
-    $("#cmp-weight").hidden = culls; $("#cmp-grade").hidden = !culls;
+    // Dairy calves only where the state on the page shows them, first there (Pennsylvania, New York; 12/7/2026)
+    if ((S.ctype === "Calves" && !dairyCalves()) || (S.ctype === "Fed" && !fedState())) S.ctype = cullsOnly() ? "Culls" : "Steers";
+    // Fed cattle (Choice) where the state on the page shows them (12/7/2026)
+    seg($("#cmp-type"), [...(dairyCalves() ? [{ v: "Calves", t: "Dairy calves" }] : []), ...CLS, ...(fedState() ? [{ v: "Fed", t: "Fed cattle" }] : []),
+      { v: "Culls", t: "Cull cows & bulls" }], () => S.ctype, v => S.ctype = v);
+    const culls = S.ctype === "Culls", calves = S.ctype === "Calves", fed = S.ctype === "Fed", k = CULL.find(c => c.v === S.cgrade) || CULL[1];
+    const fks = fedChoice(); if (fed && !fks.some(c => c.v === S.cfed)) S.cfed = (fks[0] || FED_KINDS[0]).v;
+    const fk = FED_KINDS.find(c => c.v === S.cfed) || FED_KINDS[0];
+    const ck = CALF_KINDS.find(c => c.v === S.ccalf) || CALF_KINDS[0], mode = culls ? "culls" : calves ? "calves" : fed ? "fed" : "feeder";
+    $("#cmp-weight").hidden = culls || fed; $("#cmp-grade").hidden = !culls && !calves && !fed;
     if (culls) seg($("#cmp-grade"), CULL, () => k.v, v => S.cgrade = v);
-    else chips($("#cmp-weight"), CMP_GROUPS.map(g => ({ v: g, t: `${g} lb` })), () => S.cgrp, v => S.cgrp = v);
-    const key = culls ? k.v : `${S.ctype} ${S.cgrp}`;
-    const what = culls ? (k.v === "bulls" ? "slaughter bull" : `${k.t} cull cow`) : `${S.cgrp} lb feeder ${S.ctype.toLowerCase().replace(/s$/, "")}`;
-    $("#cmp-sub").textContent = `${culls ? k.sub : `${S.cgrp} lb feeder ${S.ctype.toLowerCase()}, #1 and #2, regular lots`}; ` +
+    else if (fed) seg($("#cmp-grade"), fks, () => fk.v, v => S.cfed = v);
+    else if (calves) {
+      seg($("#cmp-grade"), CALF_KINDS, () => ck.v, v => S.ccalf = v);
+      if (!CALF_GROUPS.includes(S.ccw)) S.ccw = CALF_GROUPS[0];
+      chips($("#cmp-weight"), CALF_GROUPS.map(g => ({ v: g, t: `${g} lb` })), () => S.ccw, v => S.ccw = v);
+    } else chips($("#cmp-weight"), CMP_GROUPS.map(g => ({ v: g, t: `${g} lb` })), () => S.cgrp, v => S.cgrp = v);
+    const key = culls ? k.v : calves ? `${ck.v} ${S.ccw}` : fed ? `fed_${fk.v}` : `${S.ctype} ${S.cgrp}`;
+    const what = culls ? (k.v === "bulls" ? "slaughter bull" : `${k.t} cull cow`) : calves ? `${S.ccw} lb ${ck.one}` : fed ? `Choice ${fk.one}`
+      : `${S.cgrp} lb feeder ${S.ctype.toLowerCase().replace(/s$/, "")}`;
+    $("#cmp-sub").textContent = `${culls ? k.sub : calves ? `${S.ccw} lb ${ck.many}, #1` : fed ? `Choice ${fk.many}, live weight` : `${S.cgrp} lb feeder ${S.ctype.toLowerCase()}, #1 and #2, regular lots`}; ` +
       "every reporting auction in each state, $/cwt. The auction picked at the top doesn't apply here.";
     const ids = [...new Set([S.c1, S.c2, S.c3].filter(Boolean))];
     ids.forEach(cmpLoad);
@@ -2246,7 +2426,7 @@ details.method .card { margin-top: 10px; }
       legend.replaceChildren(...series.map(s => el("li", {}, [el("span", { class: `key k${s.cls}${s.dash ? " dash" : ""}` }), el("span", { text: s.name })])));
       sub.textContent = weekly ? "Weekly average, the past 52 weeks." : "Monthly average, the past 60 months.";
       const thin = lineChart(host, { series, x: { min: xmin, max: xmax, ticks: narrow && weekly ? ticks.filter((_, i) => i % 2 === 0) : ticks, all: ticks },
-        gap: weekly ? 20 : 1.5, endLabels: true, yfmt: (v, full) => full ? fmt$(v) : "$" + v,
+        gap: weekly ? 20 : 1.5, endLabels: true, yfmt: (v, full) => full ? fmt$(v) : "$" + v.toLocaleString("en-US"),
         xlab: x => { if (weekly) { const d = new Date((x - 4) * 864e5); return `Week of ${MON[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`; }
           return `${MON_FULL[((x % 12) + 12) % 12]} ${Math.floor(x / 12)}`; },
         xname: weekly ? "Week" : "Month", empty: `No ${what} sales to chart for the states picked.`,
@@ -2261,7 +2441,11 @@ details.method .card { margin-top: 10px; }
       if (d === "missing") return `${nameOf(id)}: not available to compare yet.`;
       const w = !!d.weekly[key], m = !!d.monthly[key], few = d.few.weekly.includes(key) || d.few.monthly.includes(key);
       if (w && m) return null;
-      if (!culls && d.culls_only) return `USDA's ${nameOf(id)} auction reports don't include feeder cattle.`;
+      if (mode === "feeder" && d.culls_only) return d.dairy_calves ? `USDA's ${nameOf(id)} auction reports carry few or no feeder cattle.`
+        : `USDA's ${nameOf(id)} auction reports don't include feeder cattle.`;
+      if (calves && !d.dairy_calves) return `${nameOf(id)}: dairy calves aren't shown for this state.`;
+      if (fed && !(d.fed || []).includes(fk.v)) return (d.fed || []).length ? `${nameOf(id)}: ${fk.many} aren't shown for this state.`
+        : `USDA's ${nameOf(id)} auction reports carry few or no fed cattle.`;
       if (m) return `${nameOf(id)}: too few ${what} sales week to week for the weekly chart; the monthly line is shown.`;
       // a state whose reports carry no cull cows at all (Nebraska, South Dakota, North Dakota, Virginia's graded sales)
       if (culls && k.v !== "bulls" && !["breaker", "boner", "lean"].some(g => d.monthly[g] || d.few.monthly.includes(g)))
@@ -2269,10 +2453,12 @@ details.method .card { margin-top: 10px; }
       return few ? `${nameOf(id)}: too few ${what} sales to chart.` : `${nameOf(id)}: no ${what} sales reported in the past 5 years.`;
     }).filter(Boolean);
     $("#cmp-missing").textContent = why.join(" ");
-    cmpGaps(ids, key, what, culls, label, nameOf);
+    cmpGaps(ids, key, what, mode, label, nameOf);
     const picked = ids.map(id => CMP[id]).filter(d => d && d !== "missing");
     const sea = picked.filter(d => d.seasonal).map(d => d.name), graded = picked.filter(d => d.graded).map(d => d.name);
-    $("#cmp-note").textContent = "States don't grade or sell calves the same way: some report more #1 calves than others, the mix of " +
+    $("#cmp-note").textContent = fed ? "States don't sell fed cattle the same way: weights, yield grades and the mix of lots differ, and USDA reports " +
+      "some states' auctions more fully than others. Part of a gap between two states can come from those differences, not price alone."
+      : "States don't grade or sell calves the same way: some report more #1 calves than others, the mix of " +
       "weights inside a weight group differs, and USDA reports some states' auctions more fully than others. Part of a gap " +
       "between two states can come from those differences, not price alone." +
       (graded.length ? ` ${graded.join(" and ")}'s prices are state graded sales, where calves sell in groups sorted by grade and weight.` : "") +
@@ -2285,12 +2471,12 @@ details.method .card { margin-top: 10px; }
   // by the smaller state's head (export compare_gaps, from the first state's file); a column only where both
   // states' 5-year lines are drawn; a dash where a year had too few matched weeks or head.
   const gapText = v => v == null ? "–" : Math.abs(v) < 0.005 ? "$0.00" : `${fmt$(Math.abs(v))} ${v > 0 ? "higher" : "lower"}`;
-  function cmpGaps(ids, key, what, culls, label, nameOf) {
+  function cmpGaps(ids, key, what, mode, label, nameOf) {
     const card = $("#cmp-gapcard"), a = CMP[ids[0]];
     const others = ids.slice(1).filter(id => CMP[id] && CMP[id] !== "missing" && a && a !== "missing" && a.monthly[key] && CMP[id].monthly[key]);
     const G = (a && a !== "missing" && a.gap) || { years: [], by: {} };
     // a culls-only state (Illinois) has no feeder gap: first, it has no table; picked second or third, no column
-    const noFeed = id => !culls && CMP[id] && CMP[id] !== "missing" && CMP[id].culls_only;
+    const noFeed = id => mode === "feeder" && CMP[id] && CMP[id] !== "missing" && CMP[id].culls_only;
     card.hidden = ids.length < 2 || !G.years.length       // a Compare file kept from before the gaps: no table
       || noFeed(ids[0]) || ids.slice(1).every(noFeed);
     if (card.hidden) return;
@@ -2298,7 +2484,7 @@ details.method .card { margin-top: 10px; }
     const shown = others.filter(id => row(id).some(v => v != null));
     const yrs = G.years;
     $("#cmp-gsub").textContent = `${nameOf(ids[0])} compared with ${others.length ? others.map(nameOf).join(" and ") : "the states picked"}: ` +
-      `${what} prices in the weeks both states sold ${culls ? "that grade" : "the same 50-lb weight class"}, $/cwt.`;
+      `${what} prices in the weeks both states sold ${mode === "culls" ? "that grade" : mode === "calves" ? "that kind and weight group" : mode === "fed" ? "them" : "the same 50-lb weight class"}, $/cwt.`;
     if (!shown.length) {
       $("#cmp-gap").replaceChildren();
       $("#cmp-gnote").textContent = `Too few matched ${what} sales to show a gap for the states picked.`;
@@ -2310,7 +2496,7 @@ details.method .card { margin-top: 10px; }
       el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: "Year" }), ...shown.map(id => el("th", { scope: "col", text: `vs. ${label(id)}` }))])),
       el("tbody", {}, [...yrs, null].map((y, i) => el("tr", { class: y == null ? "gap-all" : "" },
         [el("th", { scope: "row", text: lab(y, i) }), ...shown.map(id => el("td", { text: gapText(row(id)[i]) }))]))));
-    $("#cmp-gnote").textContent = `Each week and ${culls ? "grade" : "weight class"} counts by the smaller state's head. ` +
+    $("#cmp-gnote").textContent = `Each week${mode === "fed" ? "" : ` and ${mode === "culls" ? "grade" : mode === "calves" ? "weight group" : "weight class"}`} counts by the smaller state's head. ` +
       `A dash: fewer than 13 such weeks or 100 head in that year. As with the lines above, part of a gap can come from how ` +
       "states grade and sell, not price alone.";
   }
@@ -2979,7 +3165,7 @@ details.method .card { margin-top: 10px; }
   // a picture's title in title case (Josh, 11/28/2026), AP style: every word capitalized but articles, conjunctions and
   // prepositions of three letters or fewer and "vs.", unless first, last or after a colon; each part of a hyphenated word
   // ("Break-Even"); numbers, units ("500-600 lb", "550-lb", "$/cwt") and words already capitalized ("USDA") as they are
-  const TC_SMALL = new Set(["a", "an", "the", "and", "but", "or", "nor", "for", "so", "yet", "as", "at", "by", "in", "of", "off", "on", "per", "to", "up", "via", "vs.", "vs"]);
+  const TC_SMALL = new Set(["a", "an", "the", "and", "but", "or", "nor", "for", "so", "yet", "as", "at", "by", "in", "of", "off", "on", "per", "to", "up", "via", "vs.", "vs", "x"]);   // "x": "Beef x Dairy" (12/7/2026)
   const TC_UNIT = new Set(["lb", "cwt", "head"]);
   const titleCase = t => {
     const w = String(t).split(" ");
@@ -3005,6 +3191,7 @@ details.method .card { margin-top: 10px; }
     ks: ["Only three Kansas auction barns", "USDA reports only three Kansas auction barns (Dodge City, Pratt and Salina), so these prices may not represent the whole state."],
     mt: ["USDA reports three Montana barns", "USDA reports only three Montana auction barns (two in Billings and one in Miles City), so these prices may not represent the whole state."],
     nd: ["North Dakota auctions sell most feeder cattle", "North Dakota auctions sell few feeder cattle from May through September."],
+    ny: ["USDA reports only two New York auctions", "USDA reports only two New York auctions (Bath and Canandaigua), so these prices may not represent the whole state."],
     nm: ["Only three New Mexico auction barns", "USDA reports only three New Mexico auction barns (Belen, Clovis and Roswell), so these prices may not represent the whole state."],
     tx: ["Only five are included here", "USDA reports only five Texas auction barns, four in the Panhandle and West Texas and one in Central Texas, so these prices may not represent the whole state."],
     ut: ["Only three Utah auction barns", "USDA reports only three Utah auction barns (Cedar, Monroe and Salina), so these prices may not represent the whole state."],
@@ -3017,16 +3204,18 @@ details.method .card { margin-top: 10px; }
   const SHOT_EST = "An estimate from the inputs shown: today's market plus the usual seasonal move. Not a forecast.";
   const shotSource = () => `Source: ${D.meta.source}. Sales through ${day(D.meta.through, true)}.`;
   const cmpShot = weekly => {
-    const culls = S.ctype === "Culls", k = CULL.find(c => c.v === S.cgrade) || CULL[1];
-    const what = culls ? (k.v === "bulls" ? "Slaughter bull" : `${k.t} cull cow`) : `${S.cgrp} lb feeder ${one(S.ctype)}`;
+    const culls = S.ctype === "Culls", calves = S.ctype === "Calves", k = CULL.find(c => c.v === S.cgrade) || CULL[1];
+    const ck = CALF_KINDS.find(c => c.v === S.ccalf) || CALF_KINDS[0], fed = S.ctype === "Fed", fk = FED_KINDS.find(c => c.v === S.cfed) || FED_KINDS[0];
+    const what = culls ? (k.v === "bulls" ? "Slaughter bull" : `${k.t} cull cow`) : calves ? `${S.ccw} lb ${ck.one}` : fed ? `Choice ${fk.one}`
+      : `${S.cgrp} lb feeder ${one(S.ctype)}`;
     const names = [...$(weekly ? "#cmp-wlegend" : "#cmp-mlegend").querySelectorAll("li")].filter(li => !li.querySelector(".fewkey")).map(li => li.textContent.trim());
     const ids = [...new Set([S.c1, S.c2, S.c3].filter(Boolean))], solo = names.length < 2;
     // short titles and subtitles (Josh, 11/28/2026): the title names what and where; the subtitle the grade, how often, the
     // unit and the period; method and caveats stay in the notes or on the page
-    const grade = culls ? cap((k.sub.match(/\(([^)]+)\)/) || [, k.sub])[1]) : "#1 and #2";
+    const grade = culls ? cap((k.sub.match(/\(([^)]+)\)/) || [, k.sub])[1]) : calves ? "#1" : fed ? "Live weight" : "#1 and #2";
     return { title: solo ? `${what} prices, ${names[0] || stName()}` : `${what} prices: ${andList(names)}`,
       sub: `${grade}, ${weekly ? "weekly average, $/cwt, the past 52 weeks" : "monthly average, $/cwt, the past 5 years"}`,
-      ...(solo ? {} : { note: "States don't grade or sell calves the same way, so part of a gap between two states can come from those differences, not price alone." }),
+      ...(solo ? {} : { note: `States don't grade or sell ${fed ? "fed cattle" : "calves"} the same way, so part of a gap between two states can come from those differences, not price alone.` }),
       // the state on the page follows its note; another picked state's file carries no note, so its footnote shows as written
       notes: ids.map(id => id === B.meta.id ? stateShotNote() : SHOT_NOTES[id] && SHOT_NOTES[id][1]).filter(Boolean),
       // one state: its own credit (the state on the page; another state's file carries no credit line)
@@ -3040,6 +3229,12 @@ details.method .card { margin-top: 10px; }
     "cull-chart": () => { const k = cullKinds().find(c => c.v === S.ckind) || CULL[1], Y = (B.cull_years || {})[S.market] || {};
       return { title: `${k.v === "bulls" ? "Slaughter bull" : k.aria} prices, ${place()}`,
         sub: `${cap((k.sub.match(/\(([^)]+)\)/) || [, k.sub])[1])}, ${Y.by === "week" ? "weekly" : "monthly"} average, $/cwt, ${Y.year} vs. recent years` }; },
+    "calf-chart": () => { const k = CALF_KINDS.find(c => c.v === S.calfk) || CALF_KINDS[0], Y = (B.calf_years || {})[S.market] || {};
+      return { title: `${S.calfw} lb ${k.one} prices, ${place()}`,
+        sub: `#1, ${Y.by === "week" ? "weekly" : "monthly"} average, $/cwt, ${Y.year} vs. recent years` }; },
+    "fed-chart": () => { const k = FED_KINDS.find(c => c.v === S.fedk) || FED_KINDS[0], Y = (B.fed_years || {})[S.market] || {}, g = Y[k.v] || {};
+      return { title: `Choice ${k.one} prices, ${place()}`,
+        sub: `Live weight, ${g.by === "week" ? "weekly" : "monthly"} average, $/cwt, ${Y.year} vs. recent years` }; },
     "curve-chart": () => { const w = (textOf("#curve-sub").match(/, ([^,]+ vs\. a year earlier)/) || [, "the last 2 weeks vs. a year earlier"])[1];
       return { title: cap(`${vaOn() ? "Value Added " : ""}feeder ${one(S.tcls)} prices by weight, ${stPlace()}`),
         sub: `#1 and #2, $/cwt, ${w}`, xaxis: "Weight (lb), by 50-lb class" }; },
@@ -3492,7 +3687,7 @@ details.method .card { margin-top: 10px; }
     $("#market").value = S.market;
     S.week = defaultWeek();
     S.c1 = st;                         // Compare states starts from the state just picked
-    if (D.meta.culls_only) S.ctype = "Culls";     // ...on cull cows when that state has no feeder cattle (Illinois)
+    if (D.meta.culls_only) S.ctype = D.meta.dairy_calves ? "Calves" : "Culls";     // ...on cull cows when that state has no feeder cattle (Illinois), on dairy calves in the dairy view
     $("#foot-src").textContent = `Prices come from USDA Agricultural Marketing Service auction reports co-published with the ${D.meta.agency}.`;
     $("#foot-specials").textContent = D.meta.graded ? `Graded, special and board sales are not included, except in ${D.meta.state}, where the weekly sales USDA reports are state graded sales.`
       : "Graded, special and board sales are not included.";
