@@ -500,7 +500,7 @@ footer .legal { display: grid; gap: 8px; margin-top: 14px; }
 @media print { .share-box { display: none; } }
 .tools-strip { margin: 0 0 24px; min-width: 0; }   /* min-width: footer .wrap is a grid, and its auto-fill list laid the page out 506 px wide on a 390-px phone (review, build 65) */
 .tools-strip h2 { margin: 0 0 10px; }
-.tools-strip ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.tools-strip ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); max-width: none; }   /* footer ul's 78ch cap made it 2x2 on a computer (Josh, 12/8/2026) */
 .tools-strip a { display: flex; gap: 12px; align-items: flex-start; height: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); color: var(--ink); text-decoration: none; }
 .tools-strip a:hover { border-color: var(--accent); }
 .tools-strip a:hover b { text-decoration: underline; }
