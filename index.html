@@ -1244,12 +1244,15 @@ details.method .card { margin-top: 10px; }
   const soFar = r => isState() && r.complete === false;            // barns still to report this week
   // a statewide table with a price for both steers and heifers
   const pricedBoth = rows => ["Steers", "Heifers"].every(c => (rows || []).some(x => x.item.startsWith(c) && x.price != null));
+  // a culls-only state's own rows instead (Indiana, 12/14/2026: Topeka's few feeders the week before opened Nov. 30 over a
+  // full week of fed cattle and cull cows): any priced row but feeder steers and heifers
+  const pricedMain = rows => cullsOnly() ? (rows || []).some(x => x.price != null && !/^(Steers|Heifers) \d/.test(x.item)) : pricedBoth(rows);
   // the complete week until half the expected auctions are in; also the week before when the latest week priced no
   // steers or heifers (West Virginia, week of 11/9/2026: one barn, no steers; review of build 70, 11/16/2026)
   const defaultWeek = () => { const r = D.report.state, p = D.prev && D.prev.state;
     if (!p) return "latest";
     if (r.complete === false && r.expected && r.reports < r.expected / 2) return "prev";
-    return !pricedBoth(r.rows) && pricedBoth(p.report.rows) ? "prev" : "latest"; };
+    return !pricedMain(r.rows) && pricedMain(p.report.rows) ? "prev" : "latest"; };
   // "(4 of 16 auctions reported so far)" / "(14 auctions reported)"
   const reported = r => !r.reports ? "" : soFar(r) ? ` (${r.reports} of ${r.expected} auctions reported so far)`
     : ` (${r.reports} auction${r.reports === 1 ? "" : "s"} reported)`;
@@ -3276,6 +3279,7 @@ details.method .card { margin-top: 10px; }
   const place = () => isState() ? stPlace() : `${market().name}, ${stName()}`;
   const SHOT_NOTES = {
     co: ["Colorado auctions sell most feeder cattle", "Colorado auctions sell few feeder cattle from May through September."],
+    in: ["USDA reports only two Indiana auctions", "USDA reports only two Indiana auctions (Shipshewana and Topeka, both in northern Indiana), so these prices may not represent the whole state."],
     ks: ["Only three Kansas auction barns", "USDA reports only three Kansas auction barns (Dodge City, Pratt and Salina), so these prices may not represent the whole state."],
     mt: ["USDA reports three Montana barns", "USDA reports only three Montana auction barns (two in Billings and one in Miles City), so these prices may not represent the whole state."],
     nd: ["North Dakota auctions sell most feeder cattle", "North Dakota auctions sell few feeder cattle from May through September."],
